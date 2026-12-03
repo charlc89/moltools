@@ -929,6 +929,236 @@ export function recipeNavItems(recipes) {
   }));
 }
 
+/**
+ * Stable in-page id: sanitize to [A-Za-z0-9_-] and prefix if needed.
+ * Does not invent an id when the source is empty.
+ */
+function stableArticleId(rawValue, prefix) {
+  const cleaned = String(rawValue ?? "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleaned) return "";
+  return cleaned.startsWith(`${prefix}-`) ? cleaned : `${prefix}-${cleaned}`;
+}
+
+/** Posted protocols are stored in the browser only; they are not a published source. */
+export const POSTED_PROTOCOL_ORIGIN = "user-posted-local";
+export const POSTED_PROTOCOL_ORIGIN_LABEL =
+  "User-posted on this browser. Not a cited published source.";
+export const POSTED_PROTOCOLS_STORAGE_KEY = "moltools.postedProtocols.v1";
+
+function trimText(value) {
+  if (value == null) return "";
+  return String(value).trim();
+}
+
+/**
+ * Keep material rows the user actually filled. A completely blank row is
+ * dropped. Names, amounts, and notes are not invented.
+ */
+export function normalizeProtocolMaterials(materials) {
+  if (!Array.isArray(materials)) return [];
+  const out = [];
+  for (const row of materials) {
+    if (!row || typeof row !== "object") continue;
+    const name = trimText(row.name);
+    const amount = trimText(row.amount);
+    const note = trimText(row.note);
+    if (!name && !amount && !note) continue;
+    out.push({ name, amount, note });
+  }
+  return out;
+}
+
+/**
+ * Ordered non-empty steps. Whitespace-only entries are dropped, not invented.
+ */
+export function normalizeProtocolSteps(steps) {
+  if (!Array.isArray(steps)) return [];
+  const out = [];
+  for (const step of steps) {
+    const text = trimText(step && typeof step === "object" && "text" in step ? step.text : step);
+    if (text) out.push(text);
+  }
+  return out;
+}
+
+/**
+ * Check whether a protocol draft can be posted. A title and at least one
+ * non-empty step are required. Values are not invented. Materials may be empty.
+ *
+ * @param {object|null} draft
+ * @returns {{ok: boolean, missing: string[]}}
+ */
+export function postedProtocolValidation(draft) {
+  const missing = [];
+  if (!draft || typeof draft !== "object") {
+    missing.push("protocol");
+    return { ok: false, missing };
+  }
+  const title = trimText(draft.title);
+  if (!title) missing.push("title");
+  const steps = normalizeProtocolSteps(draft.steps);
+  if (!steps.length) missing.push("at least one step");
+  return { ok: missing.length === 0, missing };
+}
+
+/**
+ * Build a serializable, user-posted protocol object. Throws if validation
+ * fails; does not invent title, steps, materials, source, or notes.
+ *
+ * @param {object} draft
+ * @param {{id?: string, postedAt?: string}} [opts]
+ */
+export function buildPostedProtocol(draft, opts = {}) {
+  const title = trimText(draft && draft.title);
+  const check = postedProtocolValidation(draft);
+  if (!check.ok) {
+    throw new Error(`Cannot post protocol: ${check.missing.join("; ")}`);
+  }
+  const source = trimText(draft.source);
+  const notes = trimText(draft.notes);
+  return {
+    id: opts.id != null && String(opts.id) !== "" ? String(opts.id) : `p-${Date.now()}`,
+    title,
+    origin: POSTED_PROTOCOL_ORIGIN,
+    originLabel: POSTED_PROTOCOL_ORIGIN_LABEL,
+    source: source || null,
+    postedAt: opts.postedAt != null ? String(opts.postedAt) : null,
+    materials: normalizeProtocolMaterials(draft.materials),
+    steps: normalizeProtocolSteps(draft.steps),
+    notes: notes || null,
+  };
+}
+
+/**
+ * Plain-text export of a posted protocol, for copy or download.
+ */
+export function postedProtocolPlainText(protocol) {
+  const lines = [
+    `Title: ${protocol.title}`,
+    `Origin: ${protocol.originLabel || POSTED_PROTOCOL_ORIGIN_LABEL}`,
+  ];
+  if (protocol.source) {
+    lines.push(`Source (user-entered): ${protocol.source}`);
+  }
+  lines.push("Materials:");
+  if (protocol.materials && protocol.materials.length) {
+    for (const row of protocol.materials) {
+      const parts = [];
+      if (row.name) parts.push(row.name);
+      if (row.amount) parts.push(row.amount);
+      if (row.note) parts.push(row.note);
+      lines.push(`- ${parts.join(" — ")}`);
+    }
+  } else {
+    lines.push("- (none)");
+  }
+  lines.push("Steps:");
+  (protocol.steps || []).forEach((step, i) => {
+    lines.push(`${i + 1}. ${step}`);
+  });
+  if (protocol.notes) {
+    lines.push("Notes:");
+    lines.push(protocol.notes);
+  }
+  if (protocol.postedAt) lines.push(`Posted: ${protocol.postedAt}`);
+  return lines.join("\n");
+}
+
+/**
+ * JSON export of a posted protocol (stable, pretty-printed).
+ */
+export function postedProtocolJSON(protocol) {
+  return JSON.stringify(protocol, null, 2);
+}
+
+/**
+ * Parse a stored protocol list (JSON string or array). Invalid data yields [].
+ * Entries that are not user-posted protocol objects are skipped; nothing is invented.
+ */
+export function parsePostedProtocolList(raw) {
+  let list = raw;
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (!s) return [];
+    try {
+      list = JSON.parse(s);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list.filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    if (!item.title || typeof item.title !== "string" || !item.title.trim()) return false;
+    if (item.origin !== POSTED_PROTOCOL_ORIGIN) return false;
+    const steps = normalizeProtocolSteps(item.steps);
+    if (!steps.length) return false;
+    if (item.materials != null && !Array.isArray(item.materials)) return false;
+    return true;
+  });
+}
+
+/**
+ * Return a new list without the protocol with the given id.
+ */
+export function removePostedProtocol(list, id) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((item) => item && item.id !== id);
+}
+
+/**
+ * Stable in-page id for a protocol article. Uses the protocol's own id (or an
+ * explicit articleId). Does not invent a title or id. If the value already
+ * begins with "protocol-", it is reused after sanitizing to [A-Za-z0-9_-].
+ *
+ * @param {object|string|null} protocol
+ * @returns {string}
+ */
+export function protocolArticleId(protocol) {
+  if (protocol == null) return "";
+  const raw =
+    typeof protocol === "string"
+      ? protocol
+      : protocol.articleId != null && String(protocol.articleId) !== ""
+        ? protocol.articleId
+        : protocol.id != null
+          ? protocol.id
+          : "";
+  return stableArticleId(raw, "protocol");
+}
+
+/**
+ * Build jump-link items for a protocol navigation list from the protocols
+ * currently shown (user-posted or public). Each item is { id, label, href }.
+ * Duplicate titles are numbered; hrefs use the unique article id. Entries
+ * without a usable title or id are skipped. Titles are not invented.
+ *
+ * @param {Array<object|null>} protocols
+ * @returns {{id: string, label: string, href: string}[]}
+ */
+export function protocolNavItems(protocols) {
+  if (!Array.isArray(protocols)) return [];
+  const pending = [];
+  const seen = new Set();
+  const titleCount = new Map();
+  for (const protocol of protocols) {
+    if (!protocol || typeof protocol !== "object") continue;
+    const title = (protocol.title != null ? String(protocol.title) : protocol.name != null ? String(protocol.name) : "").trim();
+    if (!title) continue;
+    const id = protocolArticleId(protocol);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const occurrence = (titleCount.get(title) || 0) + 1;
+    titleCount.set(title, occurrence);
+    pending.push({ id, title, href: `#${id}`, occurrence });
+  }
+  return pending.map((item) => ({
+    id: item.id,
+    label: titleCount.get(item.title) > 1 ? `${item.title} (${item.occurrence})` : item.title,
+    href: item.href,
+  }));
+}
+
 /** Normalise a DNA sequence: strip whitespace, uppercase. */
 export function normalizeSequence(raw) {
   if (typeof raw !== "string") {

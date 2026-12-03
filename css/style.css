@@ -660,7 +660,8 @@ table.stacks th {
 }
 
 
-.recipe-nav-heading {
+.recipe-nav-heading,
+.protocol-nav-heading {
   margin: 0 0 0.3rem;
   font-weight: 700;
   font-size: 1rem;
@@ -668,13 +669,15 @@ table.stacks th {
   color: var(--ink);
 }
 
-.recipe-nav-empty {
+.recipe-nav-empty,
+.protocol-nav-empty {
   margin: 0;
   color: var(--muted);
   font-size: 0.95rem;
 }
 
-.recipe-nav-list {
+.recipe-nav-list,
+.protocol-nav-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -683,19 +686,22 @@ table.stacks th {
   gap: 0.15rem 0.9rem;
 }
 
-.recipe-nav-list a {
+.recipe-nav-list a,
+.protocol-nav-list a {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 
-.recipe-nav-list a[aria-current="location"] {
+.recipe-nav-list a[aria-current="location"],
+.protocol-nav-list a[aria-current="location"] {
   font-weight: 700;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.15em;
 }
 
-.recipe-nav {
+.recipe-nav,
+.protocol-nav {
   font-size: 0.95rem;
   background: var(--bg-raised);
   border: 1px solid var(--line);
@@ -703,11 +709,13 @@ table.stacks th {
   padding: 0.55rem 0.75rem 0.65rem;
 }
 
-.recipe {
+.recipe,
+.protocol {
   scroll-margin-top: 4.75rem;
 }
 
-.recipe:target {
+.recipe:target,
+.protocol:target {
   background: var(--result-bg);
   box-shadow: inset 3px 0 0 var(--accent);
   padding-left: 0.55rem;
@@ -716,18 +724,21 @@ table.stacks th {
 }
 
 @media (min-width: 56rem) {
-  main.reagents-page {
+  main.reagents-page,
+  main.protocols-page {
     max-width: calc(var(--max) + 13rem);
   }
 
-  .reagents-layout {
+  .reagents-layout,
+  .protocols-layout {
     display: grid;
     grid-template-columns: 11.5rem minmax(0, 1fr);
     column-gap: 1.5rem;
     align-items: start;
   }
 
-  .recipe-nav {
+  .recipe-nav,
+  .protocol-nav {
     position: sticky;
     top: 4.25rem;
     max-height: calc(100vh - 5rem);
@@ -735,11 +746,138 @@ table.stacks th {
     padding: 0.45rem 0.65rem 0.6rem;
   }
 
-  .recipe-nav-list {
+  .recipe-nav-list,
+  .protocol-nav-list {
     display: flex;
     flex-direction: column;
     flex-wrap: nowrap;
     gap: 0.2rem;
+  }
+}
+
+
+.protocols-section {
+  margin: 2rem 0 1rem;
+}
+
+.protocol-list[data-protocols="empty"] {
+  background: var(--bg-raised);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.empty-protocols,
+.protocol-materials-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.protocol {
+  margin: 1rem 0 1.5rem;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.protocol-origin,
+.protocol-source,
+.protocol-notes {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.protocol h4 {
+  font-size: 1rem;
+  margin: 0.85rem 0 0.35rem;
+}
+
+.protocol-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+}
+
+.protocol-materials {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+
+.protocol-materials th,
+.protocol-materials td {
+  text-align: left;
+  padding: 0.35rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.protocol-steps {
+  margin: 0.35rem 0 0.5rem 1.25rem;
+  padding: 0;
+}
+
+.protocol-steps li {
+  margin: 0.25rem 0;
+}
+
+.protocol-list:not([data-protocols="empty"]) {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 1rem 0.5rem;
+}
+
+.protocol-list > .protocol:first-child,
+.protocol-list > #posted-protocol-list:first-child > .protocol:first-child {
+  border-top: 0;
+}
+
+.material-list,
+.step-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.material-row,
+.step-row {
+  display: grid;
+  gap: 0.45rem 0.65rem;
+  padding: 0.6rem 0.7rem 0.7rem;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.material-row {
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+}
+
+.material-row .remove-material {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.step-index {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+@media (min-width: 540px) {
+  .material-row {
+    grid-template-columns: 1.2fr 0.8fr 1fr auto;
+    align-items: end;
+  }
+
+  .material-row .remove-material {
+    grid-column: auto;
   }
 }
 
@@ -755,7 +893,8 @@ table.stacks th {
   footer,
   button,
   .btn-row,
-  .recipe-nav {
+  .recipe-nav,
+  .protocol-nav {
     display: none !important;
   }
   body,

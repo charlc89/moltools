@@ -35,6 +35,16 @@ import {
   POSTED_RECIPE_ORIGIN_LABEL,
   recipeArticleId,
   recipeNavItems,
+  postedProtocolValidation,
+  buildPostedProtocol,
+  postedProtocolPlainText,
+  postedProtocolJSON,
+  parsePostedProtocolList,
+  removePostedProtocol,
+  POSTED_PROTOCOL_ORIGIN,
+  POSTED_PROTOCOL_ORIGIN_LABEL,
+  protocolArticleId,
+  protocolNavItems,
   tmWallace,
   tmSantaLucia1998,
 } from "../js/calc.js";
@@ -2477,6 +2487,353 @@ function recomputePublishedRecipe(recipe) {
       items[2].href === "#recipe-r-mx7638h8-9s5n1d"
       ? 3
       : items.length,
+    0
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Posted protocols: validate, build, serialize, parse, remove, and nav ids
+// ---------------------------------------------------------------------------
+
+function sampleProtocolDraft(overrides = {}) {
+  return {
+    title: "Notebook entry",
+    source: "Lab notebook, 2026-12-03",
+    materials: [
+      { name: "Tube", amount: "1", note: "" },
+      { name: "Water", amount: "10 mL", note: "optional rinse" },
+    ],
+    steps: ["Label the tube.", "Add water."],
+    notes: "User-entered note.",
+    ...overrides,
+  };
+}
+
+{
+  const v = postedProtocolValidation(sampleProtocolDraft({ title: "" }));
+  check(
+    "Protocol validation rejects a missing title",
+    "A title is required; values are not invented",
+    0,
+    flag(!v.ok && v.missing.includes("title")),
+    0
+  );
+}
+
+{
+  const v = postedProtocolValidation(sampleProtocolDraft({ title: "   \t  " }));
+  check(
+    "Protocol validation rejects a whitespace-only title",
+    "Trimmed title is empty, so the post is rejected",
+    0,
+    flag(!v.ok && v.missing.includes("title")),
+    0
+  );
+}
+
+{
+  const v = postedProtocolValidation(sampleProtocolDraft({ steps: [] }));
+  check(
+    "Protocol validation rejects a protocol with no steps",
+    "At least one step is required",
+    0,
+    flag(!v.ok && v.missing.includes("at least one step")),
+    0
+  );
+}
+
+{
+  const v = postedProtocolValidation(sampleProtocolDraft({ steps: ["   ", "\t", ""] }));
+  check(
+    "Protocol validation rejects whitespace-only steps",
+    "Blank steps do not count; nothing is invented in their place",
+    0,
+    flag(!v.ok && v.missing.includes("at least one step")),
+    0
+  );
+}
+
+{
+  const v = postedProtocolValidation(sampleProtocolDraft({ materials: [] }));
+  check(
+    "Protocol validation accepts a titled protocol with no materials",
+    "Empty materials are allowed when title and steps are present",
+    1,
+    v.ok ? 1 : 0,
+    0
+  );
+}
+
+{
+  const v = postedProtocolValidation(sampleProtocolDraft());
+  check(
+    "Protocol validation accepts a complete titled protocol with materials and steps",
+    "Title, two materials, and two steps",
+    1,
+    v.ok && v.missing.length === 0 ? 1 : 0,
+    0
+  );
+}
+
+expectThrow(
+  "buildPostedProtocol throws when the title is missing",
+  "Does not invent a title",
+  () => buildPostedProtocol(sampleProtocolDraft({ title: "" })),
+  "Cannot post protocol:"
+);
+
+expectThrow(
+  "buildPostedProtocol throws when steps are missing",
+  "Does not invent steps",
+  () => buildPostedProtocol(sampleProtocolDraft({ steps: ["  "] })),
+  "Cannot post protocol:"
+);
+
+{
+  const protocol = buildPostedProtocol(
+    sampleProtocolDraft({
+      steps: ["Label the tube.", "  ", "Add water.", ""],
+      materials: [
+        { name: "Tube", amount: "1", note: "" },
+        { name: "", amount: "", note: "" },
+        { name: "Water", amount: "10 mL", note: "optional rinse" },
+      ],
+    }),
+    { id: "p-note", postedAt: "2026-12-03T07:00:00.000Z" }
+  );
+  check(
+    "buildPostedProtocol keeps title, user-entered source, materials, and notes",
+    "Source is stored as entered; origin is user-posted-local, not a cited published source",
+    0,
+    flag(
+      protocol.id === "p-note" &&
+        protocol.title === "Notebook entry" &&
+        protocol.source === "Lab notebook, 2026-12-03" &&
+        protocol.notes === "User-entered note." &&
+        protocol.origin === POSTED_PROTOCOL_ORIGIN &&
+        protocol.origin === "user-posted-local" &&
+        protocol.originLabel === POSTED_PROTOCOL_ORIGIN_LABEL &&
+        /user-posted/i.test(protocol.originLabel) &&
+        /not a cited published source/i.test(protocol.originLabel) &&
+        protocol.postedAt === "2026-12-03T07:00:00.000Z" &&
+        protocol.materials.length === 2 &&
+        protocol.materials[0].name === "Tube" &&
+        protocol.materials[0].amount === "1" &&
+        protocol.materials[1].name === "Water" &&
+        protocol.materials[1].note === "optional rinse"
+    ),
+    0
+  );
+  check(
+    "buildPostedProtocol drops blank steps and keeps the remaining order",
+    "Two non-empty steps; whitespace-only entries are not kept or invented",
+    2,
+    protocol.steps.length === 2 &&
+      protocol.steps[0] === "Label the tube." &&
+      protocol.steps[1] === "Add water."
+      ? 2
+      : protocol.steps.length,
+    0
+  );
+
+  const text = postedProtocolPlainText(protocol);
+  check(
+    "Plain-text protocol export includes title, user-entered source, materials, and numbered steps",
+    "Copy/download text is built from the posted object; no invented protocol wording",
+    0,
+    flag(
+      text.includes("Title: Notebook entry") &&
+        text.includes("Source (user-entered): Lab notebook, 2026-12-03") &&
+        text.includes(POSTED_PROTOCOL_ORIGIN_LABEL) &&
+        text.includes("- Tube — 1") &&
+        text.includes("- Water — 10 mL — optional rinse") &&
+        text.includes("1. Label the tube.") &&
+        text.includes("2. Add water.") &&
+        text.includes("Notes:") &&
+        text.includes("User-entered note.") &&
+        text.includes("Posted: 2026-12-03T07:00:00.000Z")
+    ),
+    0
+  );
+
+  const parsedJson = JSON.parse(postedProtocolJSON(protocol));
+  check(
+    "JSON protocol export round-trips the posted object",
+    "postedProtocolJSON is pretty-printed JSON of the same object",
+    0,
+    flag(
+      parsedJson.id === "p-note" &&
+        parsedJson.title === "Notebook entry" &&
+        parsedJson.origin === "user-posted-local" &&
+        parsedJson.steps.length === 2 &&
+        parsedJson.steps[1] === "Add water." &&
+        parsedJson.materials[1].amount === "10 mL"
+    ),
+    0
+  );
+}
+
+{
+  const protocol = buildPostedProtocol(
+    sampleProtocolDraft({ source: "   ", notes: "", materials: [] }),
+    { id: "p-nosource" }
+  );
+  check(
+    "buildPostedProtocol does not invent a source or notes when they are blank",
+    "source and notes are null; materials may be an empty list",
+    0,
+    flag(protocol.source == null && protocol.notes == null && protocol.materials.length === 0),
+    0
+  );
+  const text = postedProtocolPlainText(protocol);
+  check(
+    "Plain-text export omits a source line when none was entered",
+    "Does not present a blank source as a citation",
+    0,
+    flag(!text.includes("Source (user-entered):") && text.includes("- (none)")),
+    0
+  );
+}
+
+{
+  const a = buildPostedProtocol(sampleProtocolDraft({ title: "Entry A" }), { id: "p-a" });
+  const b = buildPostedProtocol(sampleProtocolDraft({ title: "Entry B" }), { id: "p-b" });
+  const fromString = parsePostedProtocolList(JSON.stringify([a, b]));
+  check(
+    "parsePostedProtocolList accepts a JSON string of valid user-posted protocols",
+    "Two complete protocols, origin user-posted-local",
+    2,
+    fromString.length === 2 && fromString[0].id === "p-a" && fromString[1].id === "p-b"
+      ? 2
+      : fromString.length,
+    0
+  );
+}
+
+{
+  check(
+    "parsePostedProtocolList returns [] for empty or invalid JSON",
+    "Empty string, whitespace, and '{not json' do not invent a list",
+    0,
+    flag(
+      parsePostedProtocolList("").length === 0 &&
+        parsePostedProtocolList("   ").length === 0 &&
+        parsePostedProtocolList("{not json").length === 0 &&
+        parsePostedProtocolList(null).length === 0 &&
+        parsePostedProtocolList({ title: "nope" }).length === 0
+    ),
+    0
+  );
+}
+
+{
+  const good = buildPostedProtocol(sampleProtocolDraft(), { id: "p-good" });
+  const wrongOrigin = { ...good, id: "p-published", origin: "published-source" };
+  const noTitle = { ...good, id: "p-notitle", title: "   " };
+  const noSteps = { ...good, id: "p-nosteps", steps: ["  "] };
+  const parsed = parsePostedProtocolList([good, wrongOrigin, noTitle, noSteps, 42, null]);
+  check(
+    "parsePostedProtocolList keeps only complete user-posted protocols",
+    "Skips wrong origin, blank title, no steps, and non-objects; does not invent replacements",
+    1,
+    parsed.length === 1 && parsed[0].id === "p-good" ? 1 : parsed.length,
+    0
+  );
+}
+
+{
+  const a = buildPostedProtocol(sampleProtocolDraft({ title: "Entry A" }), { id: "p-a" });
+  const b = buildPostedProtocol(sampleProtocolDraft({ title: "Entry B" }), { id: "p-b" });
+  const removed = removePostedProtocol([a, b], "p-a");
+  check(
+    "removePostedProtocol drops only the matching id",
+    "p-a removed; p-b remains",
+    1,
+    removed.length === 1 && removed[0].id === "p-b" && [a, b].length === 2 ? 1 : 0,
+    0
+  );
+  check(
+    "removePostedProtocol of the last item returns an empty list",
+    "The UI restores the empty state from an empty list if no public protocols remain",
+    0,
+    removePostedProtocol(removed, "p-b").length,
+    0
+  );
+  check(
+    "removePostedProtocol of a non-array returns []",
+    "Corrupt storage is treated as empty, not invented protocols",
+    0,
+    removePostedProtocol(null, "p-a").length,
+    0
+  );
+}
+
+{
+  check(
+    "protocolArticleId prefixes a bare posted id and does not double-prefix",
+    "p-note becomes protocol-p-note; protocol-public is reused",
+    0,
+    flag(
+      protocolArticleId({ id: "p-note" }) === "protocol-p-note" &&
+        protocolArticleId({ id: "protocol-public" }) === "protocol-public" &&
+        protocolArticleId(null) === "" &&
+        protocolArticleId({ id: "!!" }) === ""
+    ),
+    0
+  );
+}
+
+{
+  const items = protocolNavItems([
+    { id: "p-a", title: "Notebook entry" },
+    { id: "p-b", title: "Notebook entry" },
+    { id: "protocol-public", title: "Public later" },
+  ]);
+  check(
+    "protocolNavItems disambiguates duplicate titles and keeps unique hrefs",
+    "Notebook entry (1) and (2) go to protocol-p-a and protocol-p-b; public id is reused",
+    3,
+    items.length === 3 &&
+      items[0].label === "Notebook entry (1)" &&
+      items[0].href === "#protocol-p-a" &&
+      items[1].label === "Notebook entry (2)" &&
+      items[1].href === "#protocol-p-b" &&
+      items[2].label === "Public later" &&
+      items[2].href === "#protocol-public"
+      ? 3
+      : items.length,
+    0
+  );
+}
+
+{
+  check(
+    "protocolNavItems of an empty or invalid list is []",
+    "No placeholder titles are invented for an empty Protocols column",
+    0,
+    flag(
+      protocolNavItems([]).length === 0 &&
+        protocolNavItems(null).length === 0 &&
+        protocolNavItems([{ id: "p-x", title: "  " }]).length === 0
+    ),
+    0
+  );
+}
+
+{
+  const protocol = buildPostedProtocol(sampleProtocolDraft(), { id: "p-note" });
+  const items = protocolNavItems([protocol]);
+  check(
+    "protocolNavItems href matches protocolArticleId of a built posted protocol",
+    "The nav link target is the same stable id the article uses",
+    0,
+    flag(
+      items.length === 1 &&
+        items[0].id === protocolArticleId(protocol) &&
+        items[0].href === `#${protocolArticleId(protocol)}` &&
+        items[0].label === "Notebook entry"
+    ),
     0
   );
 }

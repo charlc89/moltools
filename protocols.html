@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Protocols — moltools</title>
+  <meta name="description" content="Enter a protocol and post it to a list on this page. Nothing is invented; posted entries stay in this browser.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Pages">
+      <a href="ligation.html">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html">Molarity</a>
+      <a href="dsdna.html">dsDNA</a>
+      <a href="tm.html">Tm</a>
+      <a href="reagents.html">Reagents</a>
+      <a href="protocols.html" aria-current="page">Protocols</a>
+    </nav>
+  </header>
+  <main id="content" class="protocols-page">
+    <div class="protocols-layout">
+      <nav class="protocol-nav" id="protocol-nav" aria-label="Protocols">
+        <p class="protocol-nav-heading">Protocols</p>
+        <p class="protocol-nav-empty" id="protocol-nav-empty">No protocols yet</p>
+        <ol class="protocol-nav-list" id="protocol-nav-list" hidden></ol>
+      </nav>
+      <div class="protocols-body">
+        <h1>Protocols</h1>
+        <p class="lead">Enter a protocol and post it to the list on this page. Posted protocols stay in this browser only. This page does not supply a protocol: title, source, materials, steps, and notes are whatever you enter.</p>
+
+        <form id="form" class="panel grid" novalidate>
+          <label>Title <span class="hint">(required to post)</span>
+            <input type="text" id="protocol-title" name="protocol-title" maxlength="200" autocomplete="off">
+          </label>
+          <label>Source / citation <span class="hint">(optional)</span>
+            <input type="text" id="protocol-source" name="protocol-source" maxlength="400" autocomplete="off">
+          </label>
+
+          <div class="insert-section">
+            <h2 class="panel-title">Materials</h2>
+            <p class="hint">Optional. Add a row for each material (name, optional amount, optional note). You may post with no materials.</p>
+            <div id="materials" class="material-list"></div>
+            <div class="btn-row">
+              <button type="button" id="add-material" class="secondary">Add material</button>
+            </div>
+          </div>
+
+          <div class="insert-section">
+            <h2 class="panel-title">Steps</h2>
+            <p class="hint">At least one step is required to post. Use Move up or Move down to reorder.</p>
+            <div id="steps" class="step-list"></div>
+            <div class="btn-row">
+              <button type="button" id="add-step" class="secondary">Add step</button>
+            </div>
+          </div>
+
+          <label>Notes <span class="hint">(optional)</span>
+            <textarea id="protocol-notes" name="protocol-notes" rows="4" maxlength="4000"></textarea>
+          </label>
+
+          <div class="btn-row">
+            <button type="button" id="post-protocol">Post protocol</button>
+          </div>
+          <p class="hint">Post protocol adds the entry to the Protocols list on this page. It does not publish to the public GitHub repository.</p>
+          <div id="post-status" class="post-status" hidden></div>
+        </form>
+
+        <template id="material-template">
+          <div class="material-row" data-material>
+            <label>Name
+              <input type="text" data-field="name" maxlength="160" autocomplete="off">
+            </label>
+            <label>Amount <span class="hint">(optional)</span>
+              <input type="text" data-field="amount" maxlength="80" autocomplete="off">
+            </label>
+            <label>Note <span class="hint">(optional)</span>
+              <input type="text" data-field="note" maxlength="200" autocomplete="off">
+            </label>
+            <button type="button" class="secondary remove-material">Remove</button>
+          </div>
+        </template>
+
+        <template id="step-template">
+          <div class="step-row" data-step>
+            <p class="step-index"></p>
+            <label>Step
+              <textarea data-field="text" rows="2" maxlength="2000"></textarea>
+            </label>
+            <div class="step-actions">
+              <button type="button" class="secondary move-step-up">Move up</button>
+              <button type="button" class="secondary move-step-down">Move down</button>
+              <button type="button" class="secondary remove-step">Remove</button>
+            </div>
+          </div>
+        </template>
+
+        <section id="protocols" class="protocols-section">
+          <h2>Posted protocols</h2>
+          <p>Use <strong>Post protocol</strong> to add an entry to this list. Public protocols will also appear here when they are supplied for the page; none have been supplied yet.</p>
+          <p class="hint">Posted protocols are stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a protocol to the public repository from the browser. Use Copy or Download if you want to send a locally posted protocol for the public page. This list is empty of sample protocols on purpose: no Gibson, ligation, or other wet-lab protocol has been filled in.</p>
+          <div id="protocol-list" class="protocol-list" data-protocols="empty">
+            <!-- Public protocols, when supplied, belong here as article.protocol with a stable id. None are shipped. -->
+            <div id="posted-protocol-list"></div>
+            <p class="empty-protocols" id="protocols-empty">No protocols yet.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <p>No wet-lab protocols are invented or shipped as samples. Formula sources are listed on each calculator page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/protocols-page.js"></script>
+</body>
+</html>
