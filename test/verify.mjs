@@ -25,6 +25,14 @@ import {
   solidMass,
   stockVolume,
   reagentPreparation,
+  postedRecipeValidation,
+  buildPostedRecipe,
+  postedRecipePlainText,
+  postedRecipeJSON,
+  parsePostedRecipeList,
+  removePostedRecipe,
+  POSTED_RECIPE_ORIGIN,
+  POSTED_RECIPE_ORIGIN_LABEL,
   tmWallace,
   tmSantaLucia1998,
 } from "../js/calc.js";
@@ -1519,6 +1527,531 @@ expectThrow(
     }),
   "concentration, not a dilution"
 );
+
+// ---------------------------------------------------------------------------
+// Posted recipes: validate, build, serialize, parse, and remove
+// ---------------------------------------------------------------------------
+
+function flag(ok) {
+  return ok ? 0 : 1;
+}
+
+function naclPrep() {
+  return reagentPreparation({
+    name: "1 M NaCl",
+    finalVolume: { value: 1, unit: "L" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 1, unit: "M" },
+        mw: { value: 58.44, unit: "g/mol" },
+      },
+    ],
+  });
+}
+
+function mixedPrep() {
+  return reagentPreparation({
+    name: "worked mixed prep",
+    finalVolume: { value: 100, unit: "mL" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 50, unit: "mM" },
+        mw: { value: 58.44, unit: "g/mol" },
+      },
+      {
+        label: "A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 1, unit: "mM" },
+      },
+      {
+        label: "B",
+        mode: "stock",
+        stockConc: { value: 5, unit: "M" },
+        finalConc: { value: 150, unit: "mM" },
+      },
+    ],
+  });
+}
+
+function overflowPrep() {
+  // 80 µL + 50 µL = 130 µL in 100 µL; water = −30 µL, not rescaled
+  return reagentPreparation({
+    finalVolume: { value: 100, unit: "uL" },
+    components: [
+      {
+        label: "A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 8, unit: "mM" },
+      },
+      {
+        label: "B",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 5, unit: "mM" },
+      },
+    ],
+  });
+}
+
+{
+  const v = postedRecipeValidation(naclPrep(), { name: "" });
+  check(
+    "Post validation rejects a missing preparation name",
+    "A name is required; values are not invented",
+    0,
+    flag(!v.ok && v.missing.includes("preparation name")),
+    0
+  );
+}
+
+{
+  const v = postedRecipeValidation(naclPrep(), { name: "   \t  " });
+  check(
+    "Post validation rejects a whitespace-only preparation name",
+    "Trimmed name is empty, so the post is rejected",
+    0,
+    flag(!v.ok && v.missing.includes("preparation name")),
+    0
+  );
+}
+
+{
+  const v = postedRecipeValidation(null, { name: "named" });
+  check(
+    "Post validation rejects a missing calculated preparation",
+    "Nothing is posted if the calculator has no result",
+    0,
+    flag(!v.ok && v.missing.includes("calculated preparation")),
+    0
+  );
+}
+
+{
+  const incompleteSolid = reagentPreparation({
+    finalVolume: { value: 100, unit: "mL" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 1, unit: "M" },
+        // MW omitted
+      },
+    ],
+  });
+  const v = postedRecipeValidation(incompleteSolid, { name: "incomplete solid" });
+  check(
+    "Post validation rejects a solid component with no formula weight",
+    "Mass is not invented; missing formula weight is reported",
+    0,
+    flag(
+      !v.ok &&
+        v.missing.some((m) => m.includes("NaCl") && m.includes("formula weight"))
+    ),
+    0
+  );
+}
+
+{
+  const incompleteStock = reagentPreparation({
+    finalVolume: { value: 100, unit: "uL" },
+    components: [
+      {
+        label: "A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 1, unit: "mM" },
+      },
+      {
+        label: "B",
+        mode: "stock",
+        finalConc: { value: 1, unit: "mM" },
+        // C1 omitted
+      },
+    ],
+  });
+  const v = postedRecipeValidation(incompleteStock, { name: "incomplete stock" });
+  check(
+    "Post validation rejects a stock component with no C1",
+    "Volume is not invented; water is also unknown until every stock volume is known",
+    0,
+    flag(
+      !v.ok &&
+        v.missing.some((m) => m.includes("B") && m.includes("stock concentration")) &&
+        v.missing.some((m) => m.includes("water"))
+    ),
+    0
+  );
+}
+
+{
+  const v = postedRecipeValidation(naclPrep(), { name: "1 M NaCl" });
+  check(
+    "Post validation accepts a complete named solid preparation",
+    "1 M NaCl, MW 58.44, 1 L: name, final volume, mass, and water are all known",
+    1,
+    flag(v.ok && v.missing.length === 0) === 0 ? 1 : 0,
+    0
+  );
+}
+
+{
+  const v = postedRecipeValidation(overflowPrep(), { name: "overflow mix" });
+  check(
+    "Post validation allows a complete preparation with negative water",
+    "Inputs are complete; overflow is flagged later, not treated as missing",
+    1,
+    v.ok ? 1 : 0,
+    0
+  );
+}
+
+expectThrow(
+  "buildPostedRecipe throws when the name is missing",
+  "Does not invent a name or post an incomplete recipe",
+  () => buildPostedRecipe(naclPrep(), { name: "" }),
+  "Cannot post recipe:"
+);
+
+expectThrow(
+  "buildPostedRecipe throws when a component input is missing",
+  "Does not invent a formula weight",
+  () =>
+    buildPostedRecipe(
+      reagentPreparation({
+        finalVolume: { value: 1, unit: "L" },
+        components: [
+          {
+            label: "NaCl",
+            mode: "solid",
+            finalConc: { value: 1, unit: "M" },
+          },
+        ],
+      }),
+      { name: "no MW" }
+    ),
+  "Cannot post recipe:"
+);
+
+{
+  const recipe = buildPostedRecipe(naclPrep(), {
+    name: "1 M NaCl",
+    id: "r-nacl",
+    postedAt: "2026-12-03T06:00:00.000Z",
+  });
+  check(
+    "Posted 1 M NaCl recipe stores mass 58.44 g",
+    "Derived from mass = c × V × MW = 1 mol·L⁻¹ × 1 L × 58.44 g·mol⁻¹",
+    58.44,
+    recipe.components[0].massG,
+    1e-12
+  );
+  check(
+    "Posted 1 M NaCl recipe stores water 1 L",
+    "No stock volumes, so V_water = V_final = 1 L",
+    1,
+    recipe.waterL,
+    1e-12
+  );
+  check(
+    "Posted 1 M NaCl recipe stores the supplied final volume",
+    "finalVolume is 1 L",
+    1,
+    recipe.finalVolume.value === 1 && recipe.finalVolume.unit === "L" ? 1 : 0,
+    0
+  );
+  check(
+    "Posted recipe origin is user-posted-local, not a cited published source",
+    "POSTED_RECIPE_ORIGIN; originLabel states it is user-posted on this browser",
+    0,
+    flag(
+      recipe.origin === POSTED_RECIPE_ORIGIN &&
+        recipe.origin === "user-posted-local" &&
+        recipe.originLabel === POSTED_RECIPE_ORIGIN_LABEL &&
+        /user-posted/i.test(recipe.originLabel) &&
+        /not a cited published source/i.test(recipe.originLabel)
+    ),
+    0
+  );
+  check(
+    "buildPostedRecipe keeps the supplied id and postedAt",
+    "Tests pass id r-nacl and postedAt 2026-12-03T06:00:00.000Z",
+    0,
+    flag(recipe.id === "r-nacl" && recipe.postedAt === "2026-12-03T06:00:00.000Z"),
+    0
+  );
+  check(
+    "Posted 1 M NaCl recipe records the solid mode and inputs",
+    "Mode solid; c = 1 M; MW = 58.44 g/mol",
+    0,
+    flag(
+      recipe.name === "1 M NaCl" &&
+        recipe.components[0].label === "NaCl" &&
+        recipe.components[0].mode === "solid" &&
+        recipe.components[0].finalConc.value === 1 &&
+        recipe.components[0].finalConc.unit === "M" &&
+        recipe.components[0].mw.value === 58.44 &&
+        recipe.components[0].mw.unit === "g/mol"
+    ),
+    0
+  );
+  check(
+    "Posted 1 M NaCl recipe is not flagged as water overflow",
+    "Water is +1 L",
+    0,
+    recipe.waterOverflow ? 1 : 0,
+    0
+  );
+
+  const text = postedRecipePlainText(recipe);
+  check(
+    "Plain-text export includes name, volume, mass, water, total, and local origin",
+    "Copy/download text is built from the posted object; no invented values",
+    0,
+    flag(
+      text.includes("Name: 1 M NaCl") &&
+        text.includes("Final volume: 1 L") &&
+        text.includes("NaCl") &&
+        text.includes("Solid / from formula weight") &&
+        text.includes("c = 1 M") &&
+        text.includes("MW = 58.44 g/mol") &&
+        text.includes("mass = 58.44 g") &&
+        text.includes("Water / diluent: 1 L") &&
+        text.includes("Total volume: 1 L") &&
+        text.includes(POSTED_RECIPE_ORIGIN_LABEL) &&
+        text.includes("Posted: 2026-12-03T06:00:00.000Z") &&
+        !text.includes("NEGATIVE")
+    ),
+    0
+  );
+
+  const parsedJson = JSON.parse(postedRecipeJSON(recipe));
+  check(
+    "JSON export round-trips the posted recipe object",
+    "postedRecipeJSON is pretty-printed JSON of the same object",
+    0,
+    flag(
+      parsedJson.id === "r-nacl" &&
+        parsedJson.name === "1 M NaCl" &&
+        parsedJson.origin === "user-posted-local" &&
+        parsedJson.components[0].massG === recipe.components[0].massG &&
+        parsedJson.waterL === 1
+    ),
+    0
+  );
+}
+
+{
+  const recipe = buildPostedRecipe(mixedPrep(), { name: "worked mixed prep", id: "r-mixed" });
+  check(
+    "Posted mixed recipe: solid NaCl mass is 0.2922 g",
+    "Same arithmetic as the mixed preparation test: 0.05 mol·L⁻¹ × 0.100 L × 58.44",
+    0.2922,
+    recipe.components[0].massG,
+    1e-12
+  );
+  check(
+    "Posted mixed recipe: stock A volume is 10 mL",
+    "V = (1/10) × 100 mL = 10 mL",
+    0.01,
+    recipe.components[1].volumeL,
+    1e-15
+  );
+  check(
+    "Posted mixed recipe: stock B volume is 3 mL",
+    "(0.150 × 0.100) / 5 = 0.003 L",
+    0.003,
+    recipe.components[2].volumeL,
+    1e-15
+  );
+  check(
+    "Posted mixed recipe: water is 87 mL",
+    "100 mL − (10 mL + 3 mL) = 87 mL",
+    0.087,
+    recipe.waterL,
+    1e-15
+  );
+  check(
+    "Posted mixed recipe records both modes and the unscaled total",
+    "One solid and two stocks; waterOverflow is false; total is 100 mL",
+    0,
+    flag(
+      recipe.components[0].mode === "solid" &&
+        recipe.components[1].mode === "stock" &&
+        recipe.components[2].mode === "stock" &&
+        recipe.components[1].stockConc.value === 10 &&
+        recipe.components[1].stockConc.unit === "mM" &&
+        recipe.components[2].stockConc.unit === "M" &&
+        recipe.finalVolume.value === 100 &&
+        recipe.finalVolume.unit === "mL" &&
+        recipe.waterOverflow === false
+    ),
+    0
+  );
+
+  const text = postedRecipePlainText(recipe);
+  check(
+    "Plain-text mixed recipe reports stock volumes in the final-volume unit",
+    "V_stock A = 10 mL, V_stock B = 3 mL, water = 87 mL, total = 100 mL",
+    0,
+    flag(
+      text.includes("V_stock = 10 mL") &&
+        text.includes("V_stock = 3 mL") &&
+        text.includes("Water / diluent: 87 mL") &&
+        text.includes("Total volume: 100 mL") &&
+        text.includes("mass = 292.2 mg")
+    ),
+    0
+  );
+}
+
+{
+  const recipe = buildPostedRecipe(overflowPrep(), { name: "overflow mix", id: "r-overflow" });
+  check(
+    "Posted overflow recipe keeps water at −30 µL",
+    "V_water = 100 − 80 − 50 = −30 µL; not clamped and not rescaled",
+    -30e-6,
+    recipe.waterL,
+    1e-18
+  );
+  check(
+    "Posted overflow recipe keeps the unscaled stock volumes",
+    "A remains 80 µL and B remains 50 µL; waterOverflow is true",
+    1,
+    recipe.waterOverflow &&
+      Math.abs(recipe.components[0].volumeL - 80e-6) < 1e-18 &&
+      Math.abs(recipe.components[1].volumeL - 50e-6) < 1e-18
+      ? 1
+      : 0,
+    0
+  );
+  const text = postedRecipePlainText(recipe);
+  check(
+    "Plain-text overflow recipe flags the negative water and does not rescale",
+    "Water is −30 µL and the text states amounts were not rescaled",
+    0,
+    flag(
+      text.includes("Water / diluent: -30 µL") &&
+        text.includes("NEGATIVE") &&
+        text.includes("not rescaled") &&
+        text.includes("V_stock = 80 µL") &&
+        text.includes("V_stock = 50 µL") &&
+        text.includes("Total volume: 100 µL")
+    ),
+    0
+  );
+}
+
+{
+  const a = buildPostedRecipe(naclPrep(), { name: "1 M NaCl", id: "r-a" });
+  const b = buildPostedRecipe(mixedPrep(), { name: "worked mixed prep", id: "r-b" });
+  const fromString = parsePostedRecipeList(JSON.stringify([a, b]));
+  check(
+    "parsePostedRecipeList accepts a JSON string of valid user-posted recipes",
+    "Two complete recipes, origin user-posted-local",
+    2,
+    fromString.length === 2 && fromString[0].id === "r-a" && fromString[1].id === "r-b"
+      ? 2
+      : fromString.length,
+    0
+  );
+  const fromArray = parsePostedRecipeList([a, b]);
+  check(
+    "parsePostedRecipeList accepts an already-parsed array",
+    "Same two recipes passed as objects",
+    2,
+    fromArray.length,
+    0
+  );
+}
+
+{
+  check(
+    "parsePostedRecipeList returns [] for empty or invalid JSON",
+    "Empty string, whitespace, and '{not json' do not invent a list",
+    0,
+    flag(
+      parsePostedRecipeList("").length === 0 &&
+        parsePostedRecipeList("   ").length === 0 &&
+        parsePostedRecipeList("{not json").length === 0 &&
+        parsePostedRecipeList(null).length === 0 &&
+        parsePostedRecipeList({ name: "nope" }).length === 0
+    ),
+    0
+  );
+}
+
+{
+  const good = buildPostedRecipe(naclPrep(), { name: "1 M NaCl", id: "r-good" });
+  const wrongOrigin = { ...good, id: "r-published", origin: "published-source" };
+  const noName = { ...good, id: "r-noname", name: "   " };
+  const badSolid = {
+    ...good,
+    id: "r-bad-solid",
+    components: [{ label: "NaCl", mode: "solid", massG: null }],
+  };
+  const parsed = parsePostedRecipeList([good, wrongOrigin, noName, badSolid, 42, null]);
+  check(
+    "parsePostedRecipeList keeps only complete user-posted recipes",
+    "Skips wrong origin, blank name, missing mass, and non-objects; does not invent replacements",
+    1,
+    parsed.length === 1 && parsed[0].id === "r-good" ? 1 : parsed.length,
+    0
+  );
+}
+
+{
+  const overflow = buildPostedRecipe(overflowPrep(), { name: "overflow mix", id: "r-ov" });
+  const parsed = parsePostedRecipeList(JSON.stringify([overflow]));
+  check(
+    "parsePostedRecipeList keeps a complete overflow recipe with negative water",
+    "Negative waterL is finite and allowed; the list is not emptied",
+    -30e-6,
+    parsed.length === 1 ? parsed[0].waterL : NaN,
+    1e-18
+  );
+}
+
+{
+  const a = buildPostedRecipe(naclPrep(), { name: "1 M NaCl", id: "r-a" });
+  const b = buildPostedRecipe(mixedPrep(), { name: "worked mixed prep", id: "r-b" });
+  const removed = removePostedRecipe([a, b], "r-a");
+  check(
+    "removePostedRecipe drops only the matching id",
+    "r-a removed; r-b remains; the original array is not required to mutate",
+    1,
+    removed.length === 1 && removed[0].id === "r-b" && [a, b].length === 2 ? 1 : 0,
+    0
+  );
+  const empty = removePostedRecipe(removed, "r-b");
+  check(
+    "removePostedRecipe of the last item returns an empty list",
+    "The UI restores the empty state from an empty list",
+    0,
+    empty.length,
+    0
+  );
+  check(
+    "removePostedRecipe of a missing id leaves the list unchanged in length",
+    "Unknown id is a no-op on membership",
+    2,
+    removePostedRecipe([a, b], "r-missing").length,
+    0
+  );
+  check(
+    "removePostedRecipe of a non-array returns []",
+    "Corrupt storage is treated as empty, not invented recipes",
+    0,
+    removePostedRecipe(null, "r-a").length,
+    0
+  );
+}
+
 
 // ---------------------------------------------------------------------------
 // Summary

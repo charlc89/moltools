@@ -2,6 +2,13 @@ import {
   reagentPreparation,
   convertFromBase,
   VOLUME_TO_L,
+  postedRecipeValidation,
+  buildPostedRecipe,
+  postedRecipePlainText,
+  postedRecipeJSON,
+  parsePostedRecipeList,
+  removePostedRecipe,
+  POSTED_RECIPES_STORAGE_KEY,
 } from "./calc.js";
 import {
   $,
@@ -25,6 +32,9 @@ const errorBox = $("#error");
 const listEl = $("#components");
 const template = $("#component-template");
 const addBtn = $("#add-component");
+const postBtn = $("#post-recipe");
+const postStatus = $("#post-status");
+const recipeListEl = $("#recipe-list");
 
 const UNIT_LABEL = {
   L: "L",
@@ -43,6 +53,30 @@ const UNIT_LABEL = {
 };
 
 let nextId = 1;
+let lastPrep = null;
+let lastName = "";
+let postedRecipes = loadPostedRecipes();
+
+function loadPostedRecipes() {
+  try {
+    const raw = window.localStorage ? localStorage.getItem(POSTED_RECIPES_STORAGE_KEY) : null;
+    return parsePostedRecipeList(raw);
+  } catch {
+    return [];
+  }
+}
+
+function savePostedRecipes(list) {
+  postedRecipes = list;
+  try {
+    if (window.localStorage) {
+      localStorage.setItem(POSTED_RECIPES_STORAGE_KEY, JSON.stringify(list));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function cards() {
   return $all("[data-component]", listEl);
@@ -136,29 +170,229 @@ function uLabel(unit) {
   return UNIT_LABEL[unit] || unit;
 }
 
-function render() {
-  for (const card of cards()) syncModeFields(card);
+function setPostStatus(message, { ok = false, warn = false } = {}) {
+  if (!message) {
+    show(postStatus, false);
+    postStatus.textContent = "";
+    postStatus.classList.remove("ok", "warn");
+    return;
+  }
+  postStatus.textContent = message;
+  postStatus.classList.toggle("ok", ok);
+  postStatus.classList.toggle("warn", warn);
+  show(postStatus, true);
+}
 
+function currentPreparation() {
   const name = $("#prep-name").value;
   const volVal = parseNumber($("#final-volume").value);
   const volUnit = $("#final-volume-unit").value;
   const raw = cards().map((card, i) => readComponent(card, i));
+  if (volVal == null || raw.length < 1 || Number.isNaN(volVal) || raw.some((c) => c.invalid)) {
+    return { name, prep: null, error: raw.some((c) => c.invalid) || Number.isNaN(volVal) ? "All entered values must be finite numbers." : null };
+  }
+  const prep = reagentPreparation({
+    name,
+    finalVolume: { value: volVal, unit: volUnit },
+    components: raw,
+  });
+  return { name, prep };
+}
+
+function filenameFor(recipe) {
+  const slug = String(recipe.name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+  return `${slug || "recipe"}.json`;
+}
+
+function articleId(recipe) {
+  return `recipe-${String(recipe.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+}
+
+function componentAmountText(row, volUnit) {
+  if (row.mode === "solid") return formatMassG(row.massG);
+  const vOut = convertFromBase(row.volumeL, volUnit, VOLUME_TO_L);
+  return `${formatNum(vOut)} ${uLabel(volUnit)}`;
+}
+
+function componentInputsText(row) {
+  if (row.mode === "solid") {
+    const parts = [];
+    if (row.finalConc) parts.push(`c = ${formatNum(row.finalConc.value)} ${uLabel(row.finalConc.unit)}`);
+    if (row.mw) parts.push(`MW = ${formatNum(row.mw.value)} ${uLabel(row.mw.unit)}`);
+    return parts.join("; ");
+  }
+  const parts = [];
+  if (row.stockConc) parts.push(`C1 = ${formatNum(row.stockConc.value)} ${uLabel(row.stockConc.unit)}`);
+  if (row.finalConc) parts.push(`C2 = ${formatNum(row.finalConc.value)} ${uLabel(row.finalConc.unit)}`);
+  return parts.join("; ");
+}
+
+function renderRecipeList() {
+  if (!postedRecipes.length) {
+    recipeListEl.dataset.recipes = "empty";
+    setHTML(recipeListEl, `<p class="empty-recipes">No recipes yet.</p>`);
+    return;
+  }
+  recipeListEl.dataset.recipes = "posted";
+  const articles = postedRecipes
+    .map((recipe) => {
+      const volUnit = recipe.finalVolume.unit;
+      const rows = recipe.components
+        .map((row) => {
+          const modeLabel = row.mode === "solid" ? "Solid / from formula weight" : "From a stock solution";
+          return `<tr>
+            <td>${escapeHtml(row.label)}</td>
+            <td>${escapeHtml(modeLabel)}</td>
+            <td>${escapeHtml(componentInputsText(row))}</td>
+            <td>${escapeHtml(componentAmountText(row, volUnit))}</td>
+          </tr>`;
+        })
+        .join("");
+      const waterOut = convertFromBase(recipe.waterL, volUnit, VOLUME_TO_L);
+      const waterCell = `<span class="${recipe.waterOverflow ? "overflow" : ""}">${formatNum(waterOut)} ${uLabel(volUnit)}</span>`;
+      const overflowNote = recipe.waterOverflow
+        ? `<p class="recipe-notes warn">Water is ${formatNum(waterOut)} ${uLabel(volUnit)}: the stock volumes exceed the final volume. That overflow is reported as a negative remainder. Component amounts were not rescaled.</p>`
+        : "";
+      return `<article class="recipe" id="${escapeHtml(articleId(recipe))}" data-recipe-id="${escapeHtml(recipe.id)}">
+        <h3>${escapeHtml(recipe.name)}</h3>
+        <p class="recipe-source">${escapeHtml(recipe.originLabel)}</p>
+        <p>Final volume: <strong>${formatNum(recipe.finalVolume.value)} ${uLabel(volUnit)}</strong></p>
+        <table class="recipe-components">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Mode</th>
+              <th>Inputs</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+            <tr>
+              <td>Water / diluent</td>
+              <td>Remainder</td>
+              <td>V<sub>final</sub> − Σ V<sub>stock</sub></td>
+              <td>${waterCell}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total volume</td>
+              <td></td>
+              <td></td>
+              <td>${formatNum(recipe.finalVolume.value)} ${uLabel(volUnit)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        ${overflowNote}
+        <div class="recipe-actions">
+          <button type="button" class="secondary copy-recipe">Copy text</button>
+          <button type="button" class="secondary download-recipe">Download JSON</button>
+          <button type="button" class="secondary remove-recipe">Remove</button>
+        </div>
+      </article>`;
+    })
+    .join("");
+  setHTML(recipeListEl, articles);
+}
+
+function recipeById(id) {
+  return postedRecipes.find((r) => r.id === id);
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.left = "-9999px";
+  document.body.appendChild(area);
+  area.select();
+  document.execCommand("copy");
+  area.remove();
+}
+
+function downloadText(filename, text, type = "application/json") {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function newRecipeId() {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `r-${Date.now().toString(36)}-${rand}`;
+}
+
+function postCurrentRecipe() {
+  let name;
+  let prep;
+  try {
+    for (const card of cards()) syncModeFields(card);
+    const current = currentPreparation();
+    name = current.name;
+    prep = current.prep;
+    if (current.error) throw new Error(current.error);
+  } catch (err) {
+    setPostStatus(err.message, { warn: true });
+    return;
+  }
+  const check = postedRecipeValidation(prep, { name });
+  if (!check.ok) {
+    setPostStatus(`Cannot post recipe: ${check.missing.join("; ")}. Nothing was invented.`, { warn: true });
+    return;
+  }
+  const recipe = buildPostedRecipe(prep, {
+    name,
+    id: newRecipeId(),
+    postedAt: new Date().toISOString(),
+  });
+  const persisted = savePostedRecipes([...postedRecipes, recipe]);
+  renderRecipeList();
+  const confirm = persisted
+    ? `Posted “${recipe.name}” to Recipes on this browser.`
+    : `Posted “${recipe.name}” to Recipes for this session, but this browser blocked localStorage, so it may not remain after a reload.`;
+  setPostStatus(confirm, { ok: true });
+  const el = document.getElementById(articleId(recipe));
+  if (el) el.scrollIntoView({ block: "nearest" });
+}
+
+function render() {
+  for (const card of cards()) syncModeFields(card);
+
+  lastPrep = null;
+  lastName = $("#prep-name").value;
 
   try {
-    if (volVal == null || raw.length < 1) {
+    const current = currentPreparation();
+    lastName = current.name;
+    if (!current.prep) {
       show(results, false);
-      show(errorBox, false);
+      if (current.error) {
+        setHTML(errorBox, current.error);
+        show(errorBox, true);
+      } else {
+        show(errorBox, false);
+      }
       return;
     }
-    if (Number.isNaN(volVal) || raw.some((c) => c.invalid)) {
-      throw new Error("All entered values must be finite numbers.");
-    }
-
-    const prep = reagentPreparation({
-      name,
-      finalVolume: { value: volVal, unit: volUnit },
-      components: raw,
-    });
+    const prep = current.prep;
+    lastPrep = prep;
+    const volVal = prep.finalVolume.value;
+    const volUnit = prep.finalVolume.unit;
 
     const work = [
       `Final volume = ${formatNum(volVal)} ${uLabel(volUnit)} (${formatVolumeL(prep.finalVolumeL)})`,
@@ -286,12 +520,16 @@ function render() {
         </tfoot>
       </table>
       ${notes}
+      <div class="btn-row">
+        <button type="button" class="post-recipe-again">Post recipe</button>
+      </div>
       <h3>Substitution</h3>
       ${workLines(work)}`
     );
     show(errorBox, false);
     show(results, true);
   } catch (err) {
+    lastPrep = null;
     setHTML(errorBox, err.message);
     show(errorBox, true);
     show(results, false);
@@ -301,6 +539,12 @@ function render() {
 addBtn.addEventListener("click", () => {
   addComponent();
   render();
+});
+
+postBtn.addEventListener("click", postCurrentRecipe);
+
+results.addEventListener("click", (ev) => {
+  if (ev.target.closest(".post-recipe-again")) postCurrentRecipe();
 });
 
 listEl.addEventListener("click", (ev) => {
@@ -314,6 +558,37 @@ listEl.addEventListener("click", (ev) => {
   }
 });
 
-onInputs(form, render);
+recipeListEl.addEventListener("click", async (ev) => {
+  const article = ev.target.closest("[data-recipe-id]");
+  if (!article) return;
+  const recipe = recipeById(article.dataset.recipeId);
+  if (!recipe) return;
+  if (ev.target.closest(".copy-recipe")) {
+    try {
+      await copyText(postedRecipePlainText(recipe));
+      setPostStatus(`Copied “${recipe.name}” as plain text.`, { ok: true });
+    } catch {
+      setPostStatus("Could not copy to the clipboard.", { warn: true });
+    }
+    return;
+  }
+  if (ev.target.closest(".download-recipe")) {
+    downloadText(filenameFor(recipe), postedRecipeJSON(recipe), "application/json");
+    setPostStatus(`Downloaded “${recipe.name}” as JSON.`, { ok: true });
+    return;
+  }
+  if (ev.target.closest(".remove-recipe")) {
+    savePostedRecipes(removePostedRecipe(postedRecipes, recipe.id));
+    renderRecipeList();
+    setPostStatus(`Removed “${recipe.name}” from the list on this browser.`, { ok: true });
+  }
+});
+
+onInputs(form, () => {
+  setPostStatus("");
+  render();
+});
+
 addComponent({ label: "Component 1", mode: "solid" });
+renderRecipeList();
 render();

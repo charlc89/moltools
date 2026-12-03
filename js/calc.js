@@ -638,6 +638,241 @@ export function reagentPreparation({ name = "", finalVolume, components }) {
   };
 }
 
+/** Posted recipes are stored in the browser only; they are not a published source. */
+export const POSTED_RECIPE_ORIGIN = "user-posted-local";
+export const POSTED_RECIPE_ORIGIN_LABEL =
+  "User-posted on this browser. Not a cited published source.";
+export const POSTED_RECIPES_STORAGE_KEY = "moltools.postedRecipes.v1";
+
+const RECIPE_UNIT_LABEL = Object.freeze({
+  L: "L",
+  mL: "mL",
+  uL: "µL",
+  nL: "nL",
+  M: "M",
+  mM: "mM",
+  uM: "µM",
+  nM: "nM",
+  pM: "pM",
+  X: "×",
+  "g/mol": "g/mol",
+  Da: "Da",
+  kDa: "kDa",
+});
+
+function recipeUnitLabel(unit) {
+  return RECIPE_UNIT_LABEL[unit] || String(unit || "");
+}
+
+function trimQty(value) {
+  if (value == null || !Number.isFinite(value)) return null;
+  if (value === 0) return "0";
+  const abs = Math.abs(value);
+  if (abs !== 0 && (abs < 1e-4 || abs >= 1e6)) return value.toExponential(4);
+  const s = String(Number(value.toPrecision(6)));
+  return s;
+}
+
+function formatRecipeMassG(g) {
+  if (g == null || !Number.isFinite(g)) return null;
+  const abs = Math.abs(g);
+  if (abs >= 1) return `${trimQty(g)} g`;
+  if (abs >= 1e-3) return `${trimQty(g * 1e3)} mg`;
+  if (abs >= 1e-6) return `${trimQty(g * 1e6)} µg`;
+  if (abs >= 1e-9) return `${trimQty(g * 1e9)} ng`;
+  return `${trimQty(g)} g`;
+}
+
+function formatRecipeVolume(volumeL, unit) {
+  if (volumeL == null || !Number.isFinite(volumeL)) return null;
+  if (unit && unit in VOLUME_TO_L) {
+    const v = convertFromBase(volumeL, unit, VOLUME_TO_L);
+    return `${trimQty(v)} ${recipeUnitLabel(unit)}`;
+  }
+  if (Math.abs(volumeL) >= 1) return `${trimQty(volumeL)} L`;
+  if (Math.abs(volumeL) >= 1e-3) return `${trimQty(volumeL * 1e3)} mL`;
+  if (Math.abs(volumeL) >= 1e-6) return `${trimQty(volumeL * 1e6)} µL`;
+  return `${trimQty(volumeL)} L`;
+}
+
+function qtyText(q) {
+  if (!q || q.value == null) return null;
+  return `${trimQty(q.value)} ${recipeUnitLabel(q.unit)}`;
+}
+
+/**
+ * Check whether a reagentPreparation result can be posted as a local recipe.
+ * A preparation name and complete inputs for every component (and a final
+ * volume) are required. Values are not invented. A negative water remainder
+ * is allowed if the arithmetic is complete.
+ *
+ * @param {object|null} prep  result of reagentPreparation
+ * @param {{name?: string}} [opts]
+ * @returns {{ok: boolean, missing: string[]}}
+ */
+export function postedRecipeValidation(prep, opts = {}) {
+  const missing = [];
+  const name = (opts.name != null ? String(opts.name) : prep && prep.name ? prep.name : "").trim();
+  if (!name) missing.push("preparation name");
+  if (!prep) {
+    missing.push("calculated preparation");
+    return { ok: false, missing };
+  }
+  if (!prep.finalVolume || prep.finalVolume.value == null || !Number.isFinite(prep.finalVolumeL)) {
+    missing.push("final volume");
+  }
+  if (!Array.isArray(prep.components) || prep.components.length < 1) {
+    missing.push("at least one component");
+  } else {
+    for (const row of prep.components) {
+      const label = row.label || "component";
+      if (row.mode !== "solid" && row.mode !== "stock") {
+        missing.push(`${label}: calculation mode`);
+      }
+      if (row.missing && row.missing.length) {
+        missing.push(`${label}: ${row.missing.join(", ")}`);
+      }
+      if (row.error) missing.push(`${label}: ${row.error}`);
+      if (row.mode === "solid" && row.massG == null && !(row.missing && row.missing.length) && !row.error) {
+        missing.push(`${label}: mass`);
+      }
+      if (row.mode === "stock" && row.volumeL == null && !(row.missing && row.missing.length) && !row.error) {
+        missing.push(`${label}: stock volume`);
+      }
+    }
+  }
+  if (prep.waterL == null) {
+    missing.push("water / diluent (every stock volume must be known)");
+  }
+  return { ok: missing.length === 0, missing };
+}
+
+/**
+ * Build a serializable, user-posted recipe object from a completed
+ * reagentPreparation result. Throws if validation fails; does not invent values.
+ *
+ * @param {object} prep
+ * @param {{name?: string, id?: string, postedAt?: string}} [opts]
+ */
+export function buildPostedRecipe(prep, opts = {}) {
+  const name = (opts.name != null ? String(opts.name) : prep && prep.name ? prep.name : "").trim();
+  const check = postedRecipeValidation(prep, { name });
+  if (!check.ok) {
+    throw new Error(`Cannot post recipe: ${check.missing.join("; ")}`);
+  }
+  const volUnit = prep.finalVolume.unit;
+  const components = prep.components.map((row) => {
+    const item = {
+      label: row.label,
+      mode: row.mode,
+    };
+    if (row.mode === "solid") {
+      item.finalConc = { value: row.finalConc.value, unit: row.finalConc.unit };
+      item.mw = { value: row.mw.value, unit: row.mw.unit };
+      item.massG = row.massG;
+      item.moles = row.moles;
+    } else {
+      item.stockConc = { value: row.stockConc.value, unit: row.stockConc.unit };
+      item.finalConc = { value: row.finalConc.value, unit: row.finalConc.unit };
+      item.volumeL = row.volumeL;
+    }
+    return item;
+  });
+  return {
+    id: opts.id != null && String(opts.id) !== "" ? String(opts.id) : `recipe-${Date.now()}`,
+    name,
+    origin: POSTED_RECIPE_ORIGIN,
+    originLabel: POSTED_RECIPE_ORIGIN_LABEL,
+    postedAt: opts.postedAt != null ? String(opts.postedAt) : null,
+    finalVolume: { value: prep.finalVolume.value, unit: volUnit },
+    finalVolumeL: prep.finalVolumeL,
+    components,
+    waterL: prep.waterL,
+    waterOverflow: Boolean(prep.waterOverflow),
+    totalStockVolumeL: prep.totalStockVolumeL,
+  };
+}
+
+/**
+ * Plain-text export of a posted recipe, for copy or download.
+ */
+export function postedRecipePlainText(recipe) {
+  const volUnit = recipe.finalVolume && recipe.finalVolume.unit;
+  const lines = [
+    `Name: ${recipe.name}`,
+    `Origin: ${recipe.originLabel || POSTED_RECIPE_ORIGIN_LABEL}`,
+    `Final volume: ${trimQty(recipe.finalVolume.value)} ${recipeUnitLabel(volUnit)}`,
+    "Components:",
+  ];
+  for (const row of recipe.components) {
+    if (row.mode === "solid") {
+      lines.push(
+        `- ${row.label} (Solid / from formula weight): c = ${qtyText(row.finalConc)}; MW = ${qtyText(row.mw)}; mass = ${formatRecipeMassG(row.massG)}`
+      );
+    } else {
+      lines.push(
+        `- ${row.label} (From a stock solution): C1 = ${qtyText(row.stockConc)}; C2 = ${qtyText(row.finalConc)}; V_stock = ${formatRecipeVolume(row.volumeL, volUnit)}`
+      );
+    }
+  }
+  let waterLine = `Water / diluent: ${formatRecipeVolume(recipe.waterL, volUnit)}`;
+  if (recipe.waterOverflow) {
+    waterLine += " [NEGATIVE — stock volumes exceed the final volume; amounts were not rescaled]";
+  }
+  lines.push(waterLine);
+  lines.push(`Total volume: ${trimQty(recipe.finalVolume.value)} ${recipeUnitLabel(volUnit)}`);
+  if (recipe.postedAt) lines.push(`Posted: ${recipe.postedAt}`);
+  return lines.join("\n");
+}
+
+/**
+ * JSON export of a posted recipe (stable, pretty-printed).
+ */
+export function postedRecipeJSON(recipe) {
+  return JSON.stringify(recipe, null, 2);
+}
+
+/**
+ * Parse a stored recipe list (JSON string or array). Invalid data yields [].
+ * Entries that are not user-posted recipe objects are skipped; nothing is invented.
+ */
+export function parsePostedRecipeList(raw) {
+  let list = raw;
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (!s) return [];
+    try {
+      list = JSON.parse(s);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list.filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    if (!item.name || typeof item.name !== "string" || !item.name.trim()) return false;
+    if (item.origin !== POSTED_RECIPE_ORIGIN) return false;
+    if (!item.finalVolume || item.finalVolume.value == null) return false;
+    if (!Array.isArray(item.components) || item.components.length < 1) return false;
+    if (item.waterL == null || !Number.isFinite(item.waterL)) return false;
+    return item.components.every(
+      (row) =>
+        row &&
+        (row.mode === "solid" || row.mode === "stock") &&
+        (row.mode !== "solid" || Number.isFinite(row.massG)) &&
+        (row.mode !== "stock" || Number.isFinite(row.volumeL))
+    );
+  });
+}
+
+/**
+ * Return a new list without the recipe with the given id.
+ */
+export function removePostedRecipe(list, id) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((item) => item && item.id !== id);
+}
+
 /** Normalise a DNA sequence: strip whitespace, uppercase. */
 export function normalizeSequence(raw) {
   if (typeof raw !== "string") {

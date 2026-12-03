@@ -607,6 +607,57 @@ table.stacks th {
   color: var(--muted);
 }
 
+
+.post-status {
+  margin: 0.4rem 0 0;
+}
+
+.post-status.ok {
+  color: var(--result-ink);
+}
+
+.recipe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+}
+
+.recipe-components {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  margin: 0.5rem 0;
+}
+
+.recipe-components th,
+.recipe-components td {
+  text-align: left;
+  padding: 0.35rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.recipe-components th:last-child,
+.recipe-components td:last-child {
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.recipe-components .overflow {
+  color: var(--warn-ink);
+}
+
+.recipe-list:not([data-recipes="empty"]) {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 1rem 0.5rem;
+}
+
+.recipe:first-child {
+  border-top: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

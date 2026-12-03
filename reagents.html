@@ -23,7 +23,7 @@
   </header>
   <main id="content">
     <h1>Reagents</h1>
-    <p class="lead">Component amounts for a preparation with a shared final volume. Two calculation modes are labeled and are not mixed. Recipes, when compositions are supplied, are listed below the calculator.</p>
+    <p class="lead">Component amounts for a preparation with a shared final volume. Two calculation modes are labeled and are not mixed. You can post a completed preparation to the Recipes list on this page. Posted recipes stay in this browser only.</p>
 
     <div class="formula">
       Solid / from formula weight: mass = c × V × MW<br>
@@ -34,8 +34,8 @@
 
     <form id="form" class="panel grid" novalidate>
       <div class="grid grid-2">
-        <label>Preparation name <span class="hint">(optional)</span>
-          <input type="text" id="prep-name" name="prep-name" maxlength="120" autocomplete="off" placeholder="e.g. a working name">
+        <label>Preparation name <span class="hint">(required to post a recipe)</span>
+          <input type="text" id="prep-name" name="prep-name" maxlength="120" autocomplete="off" placeholder="A name is required to post">
         </label>
         <label>Final volume
           <span class="field-row">
@@ -56,7 +56,10 @@
         <div id="components" class="insert-list"></div>
         <div class="btn-row">
           <button type="button" id="add-component" class="secondary">Add component</button>
+          <button type="button" id="post-recipe">Post recipe</button>
         </div>
+        <p class="hint">Post recipe adds the calculated preparation to the Recipes section on this page. It does not publish to the public GitHub repository.</p>
+        <div id="post-status" class="post-status" hidden></div>
       </div>
     </form>
 
@@ -136,22 +139,10 @@
 
     <section id="recipes" class="recipes-section">
       <h2>Recipes</h2>
-      <p>Named preparations will be listed here when their compositions, concentrations, notes, and cited sources are supplied. None have been supplied yet.</p>
-      <p class="hint">This section is empty on purpose. It is not a protocol list, and no buffer, commercial formulation, or enzyme recipe has been filled in.</p>
-      <div class="recipe-list" data-recipes="empty">
+      <p>Use <strong>Post recipe</strong> after the amounts have been calculated to add a preparation to this list. Public, cited recipes will also appear here when compositions are supplied; none have been supplied yet.</p>
+      <p class="hint">Posted recipes are stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a recipe to the public repository from the browser. Use Copy or Download if you want to send a recipe for the public page. This is not a protocol list, and no buffer, commercial formulation, or enzyme recipe has been filled in by default.</p>
+      <div id="recipe-list" class="recipe-list" data-recipes="empty">
         <p class="empty-recipes">No recipes yet.</p>
-        <!--
-          Later recipes, one article each, without changing this layout:
-          <article class="recipe" id="recipe-slug">
-            <h3>Recipe name</h3>
-            <p class="recipe-source">Source: citation or supplier, as supplied.</p>
-            <table class="recipe-components">
-              <thead><tr><th>Component</th><th>Amount or concentration</th></tr></thead>
-              <tbody></tbody>
-            </table>
-            <p class="recipe-notes"></p>
-          </article>
-        -->
       </div>
     </section>
 

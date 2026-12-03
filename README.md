@@ -5,7 +5,7 @@ Molecular biology lab calculators. Static HTML, CSS, and JavaScript, served from
 **Site:** https://charlc89.github.io/moltools/  
 **Repository:** https://github.com/charlc89/moltools
 
-Each calculator shows its formula, the inputs, and the substitution with the current numbers. The pages report DNA amounts, concentrations, volumes, melting temperatures, and reagent component amounts. They do not publish wet-lab protocols. A recipes section is present but empty until compositions are supplied.
+Each calculator shows its formula, the inputs, and the substitution with the current numbers. The pages report DNA amounts, concentrations, volumes, melting temperatures, and reagent component amounts. They do not publish wet-lab protocols. The Reagents page can store a user-posted recipe in that browser only; no default recipes are shipped.
 
 ## Calculators
 
@@ -16,7 +16,7 @@ Each calculator shows its formula, the inputs, and the substitution with the cur
 | [Molarity](https://charlc89.github.io/moltools/molarity.html) | Interconversion of mass, molecular weight, volume, and molarity |
 | [dsDNA mass / moles](https://charlc89.github.io/moltools/dsdna.html) | Mass ↔ moles for double-stranded DNA, using 650 g·mol⁻¹·bp⁻¹ |
 | [Melting temperature](https://charlc89.github.io/moltools/tm.html) | Wallace 2+4 and SantaLucia 1998, reported as two separate methods |
-| [Reagents](https://charlc89.github.io/moltools/reagents.html) | Component amounts for a shared final volume (solid mass from MW, or stock volume from C₁V₁ = C₂V₂). Recipes are listed on the same page when compositions are supplied |
+| [Reagents](https://charlc89.github.io/moltools/reagents.html) | Component amounts for a shared final volume (solid mass from MW, or stock volume from C₁V₁ = C₂V₂). A completed preparation can be posted to the Recipes list in that browser |
 
 This is a project GitHub Pages site, so the base path is `/moltools/`. Links and assets are relative to each page (all HTML files sit at the repository root).
 
@@ -49,7 +49,7 @@ For a preparation with a shared final volume, each component uses one labeled mo
 - From a stock solution: V_stock = (C₂ × V_final) / C₁ (C₁V₁ = C₂V₂). Concentrations must share a unit, or both be molar units (M, mM, µM, nM, pM).
 Water / diluent: V_water = V_final − Σ V_stock. Solids contribute mass only, not a liquid volume. A negative remainder is reported and is not clamped. Missing inputs are left blank.
 
-The Recipes section on that page is an empty, structured placeholder. No buffer, commercial, or enzyme compositions are published there until they are supplied.
+After the amounts have been calculated, **Post recipe** adds the named preparation to the Recipes section on the same page. A name and complete inputs for every component (and a final volume) are required; missing values are not invented. A negative water remainder may be posted if the arithmetic is complete; it is shown as a flagged overflow and is not rescaled. Posted recipes are labeled as user-posted on that browser, not as a cited published source, and are stored in localStorage. This is a static GitHub Pages site and cannot publish a recipe to the public repository from the browser. Each posted recipe can be copied as plain text or downloaded as JSON, and can be removed from the local list. An empty list restores the “No recipes yet.” state. No buffer, commercial, or enzyme compositions are shipped as default recipes.
 
 **dsDNA mass / moles.**  
 MW = length (bp) × 650 g·mol⁻¹·bp⁻¹.  
