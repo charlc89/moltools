@@ -38,6 +38,7 @@ import {
   tmWallace,
   tmSantaLucia1998,
 } from "../js/calc.js";
+import { readFileSync } from "node:fs";
 
 const results = [];
 
@@ -2214,6 +2215,268 @@ expectThrow(
         items[0].href === `#${recipeArticleId(recipe)}` &&
         items[0].label === "1 M NaCl"
     ),
+    0
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Published public recipes (data/recipes): recompute from the supplied JSON
+// ---------------------------------------------------------------------------
+
+function loadPublishedRecipe(filename) {
+  return JSON.parse(
+    readFileSync(new URL(`../data/recipes/${filename}`, import.meta.url), "utf8")
+  );
+}
+
+function recomputePublishedRecipe(recipe) {
+  return reagentPreparation({
+    name: recipe.name,
+    finalVolume: recipe.finalVolume,
+    components: recipe.components.map((row) => ({
+      label: row.label,
+      mode: row.mode,
+      finalConc: row.finalConc,
+      stockConc: row.stockConc,
+      mw: row.mw,
+    })),
+  });
+}
+
+{
+  const recipe = loadPublishedRecipe("san-digestion-buffer.json");
+  const prep = recomputePublishedRecipe(recipe);
+  check(
+    "Published SAN digestion buffer: identity and 20 mL final volume",
+    "data/recipes/san-digestion-buffer.json, id r-mx7638h8-9s5n1d, as supplied",
+    20,
+    recipe.id === "r-mx7638h8-9s5n1d" &&
+      recipe.name === "SAN digestion buffer" &&
+      recipe.finalVolume.value === 20 &&
+      recipe.finalVolume.unit === "mL"
+      ? 20
+      : 0,
+    0
+  );
+  check(
+    "Published SAN digestion buffer: NaCl 5 M → 500 mM in 20 mL is 2 mL",
+    "V = (500 mM × 20 mL) / 5 M = 2 mL, via stockVolume / reagentPreparation",
+    0.002,
+    prep.components[0].volumeL,
+    1e-18
+  );
+  check(
+    "Published SAN digestion buffer: Tris 1 M → 40 mM in 20 mL is 0.8 mL",
+    "V = (40 mM × 20 mL) / 1 M = 0.8 mL",
+    0.0008,
+    prep.components[1].volumeL,
+    1e-18
+  );
+  check(
+    "Published SAN digestion buffer: MgCl2*6H2O 1 M → 10 mM in 20 mL is 0.2 mL",
+    "V = (10 mM × 20 mL) / 1 M = 0.2 mL; label kept as supplied",
+    0.0002,
+    prep.components[2].volumeL,
+    1e-18
+  );
+  check(
+    "Published SAN digestion buffer: water is 17 mL",
+    "V_water = 20 − (2 + 0.8 + 0.2) = 17 mL",
+    0.017,
+    prep.waterL,
+    1e-18
+  );
+  check(
+    "Published SAN digestion buffer: recomputed amounts match the supplied JSON",
+    "No composition was invented or altered",
+    0,
+    flag(
+      Math.abs(prep.components[0].volumeL - recipe.components[0].volumeL) < 1e-18 &&
+        Math.abs(prep.components[1].volumeL - recipe.components[1].volumeL) < 1e-18 &&
+        Math.abs(prep.components[2].volumeL - recipe.components[2].volumeL) < 1e-18 &&
+        Math.abs(prep.waterL - recipe.waterL) < 1e-18 &&
+        recipe.components[2].label === "MgCl2*6H2O"
+    ),
+    0
+  );
+}
+
+{
+  const recipe = loadPublishedRecipe("5x-iso-buffer.json");
+  const prep = recomputePublishedRecipe(recipe);
+  check(
+    "Published 5X ISO Buffer: identity and 6 mL final volume",
+    "data/recipes/5x-iso-buffer.json, id r-mx76jyac-dfm4wf, as supplied",
+    6,
+    recipe.id === "r-mx76jyac-dfm4wf" &&
+      recipe.name === "5X ISO Buffer" &&
+      recipe.finalVolume.value === 6 &&
+      recipe.finalVolume.unit === "mL"
+      ? 6
+      : 0,
+    0
+  );
+  check(
+    "Published 5X ISO Buffer: Tris-HCl pH 7.5 1 M → 500 mM in 6 mL is 3 mL",
+    "V = (500 mM × 6 mL) / 1 M = 3 mL",
+    0.003,
+    prep.components[0].volumeL,
+    1e-18
+  );
+  check(
+    "Published 5X ISO Buffer: MgCl2*H2O 1 M → 50 mM in 6 mL is 0.3 mL",
+    "V = (50 mM × 6 mL) / 1 M = 0.3 mL; label kept as supplied",
+    0.0003,
+    prep.components[1].volumeL,
+    1e-16
+  );
+  check(
+    "Published 5X ISO Buffer: dNTP mix 100 mM → 4 mM in 6 mL is 0.24 mL",
+    "V = (4 mM × 6 mL) / 100 mM = 0.24 mL",
+    0.00024,
+    prep.components[2].volumeL,
+    1e-18
+  );
+  check(
+    "Published 5X ISO Buffer: DTT 1 M → 50 mM in 6 mL is 0.3 mL",
+    "V = (50 mM × 6 mL) / 1 M = 0.3 mL",
+    0.0003,
+    prep.components[3].volumeL,
+    1e-16
+  );
+  check(
+    "Published 5X ISO Buffer: PEG-8000 31.25 mM, MW 8000, in 6 mL is 1.5 g",
+    "mass = 0.03125 mol·L⁻¹ × 0.006 L × 8000 g·mol⁻¹ = 1.5 g, via solidMass / reagentPreparation",
+    1.5,
+    prep.components[4].massG,
+    1e-12
+  );
+  check(
+    "Published 5X ISO Buffer: NAD 100 mM → 5 mM in 6 mL is 0.3 mL",
+    "V = (5 mM × 6 mL) / 100 mM = 0.3 mL",
+    0.0003,
+    prep.components[5].volumeL,
+    1e-16
+  );
+  check(
+    "Published 5X ISO Buffer: water is 1.86 mL",
+    "V_water = 6 − (3 + 0.3 + 0.24 + 0.3 + 0.3) = 1.86 mL; PEG-8000 is a solid and does not contribute volume",
+    0.00186,
+    prep.waterL,
+    1e-15
+  );
+  check(
+    "Published 5X ISO Buffer: recomputed amounts match the supplied JSON",
+    "No composition was invented or altered",
+    0,
+    flag(
+      Math.abs(prep.components[0].volumeL - recipe.components[0].volumeL) < 1e-18 &&
+        Math.abs(prep.components[1].volumeL - recipe.components[1].volumeL) < 1e-18 &&
+        Math.abs(prep.components[2].volumeL - recipe.components[2].volumeL) < 1e-18 &&
+        Math.abs(prep.components[3].volumeL - recipe.components[3].volumeL) < 1e-18 &&
+        Math.abs(prep.components[4].massG - recipe.components[4].massG) < 1e-18 &&
+        Math.abs(prep.components[5].volumeL - recipe.components[5].volumeL) < 1e-18 &&
+        Math.abs(prep.waterL - recipe.waterL) < 1e-18 &&
+        recipe.components[1].label === "MgCl2*H2O"
+    ),
+    0
+  );
+}
+
+{
+  const recipe = loadPublishedRecipe("2x-gibson-assembly-mm.json");
+  const prep = recomputePublishedRecipe(recipe);
+  check(
+    "Published 2X Gibson Assembly MM: identity and 1.2 mL final volume",
+    "data/recipes/2x-gibson-assembly-mm.json, id r-mx76se2t-stf336, as supplied",
+    1.2,
+    recipe.id === "r-mx76se2t-stf336" &&
+      recipe.name === "2X Gibson Assembly MM" &&
+      recipe.finalVolume.value === 1.2 &&
+      recipe.finalVolume.unit === "mL"
+      ? 1.2
+      : 0,
+    0
+  );
+  check(
+    "Published 2X Gibson Assembly MM: 5X ISO Buffer 5× → 2× in 1.2 mL is 0.48 mL",
+    "V = (2 / 5) × 1.2 mL = 0.48 mL; fold-X units as entered",
+    0.00048,
+    prep.components[0].volumeL,
+    1e-16
+  );
+  check(
+    "Published 2X Gibson Assembly MM: T5 exonuclease 10× → 0.008× in 1.2 mL is 0.96 µL",
+    "V = (0.008 / 10) × 1.2 mL = 0.00096 mL = 0.96 µL. Stock 10 U/µL was entered as 10×; that encoding is kept as supplied.",
+    9.6e-7,
+    prep.components[1].volumeL,
+    1e-18
+  );
+  check(
+    "Published 2X Gibson Assembly MM: Phusion 2× → 0.05× in 1.2 mL is 0.03 mL",
+    "V = (0.05 / 2) × 1.2 mL = 0.03 mL. Label 2 U/µL Phusion polymerase kept as supplied.",
+    0.00003,
+    prep.components[2].volumeL,
+    1e-16
+  );
+  check(
+    "Published 2X Gibson Assembly MM: Taq ligase 40× → 8× in 1.2 mL is 0.24 mL",
+    "V = (8 / 40) × 1.2 mL = 0.24 mL. Label 40 U/µL Taq ligase kept as supplied.",
+    0.00024,
+    prep.components[3].volumeL,
+    1e-16
+  );
+  check(
+    "Published 2X Gibson Assembly MM: water is 0.44904 mL",
+    "V_water = 1.2 − (0.48 + 0.00096 + 0.03 + 0.24) = 0.44904 mL",
+    0.00044904,
+    prep.waterL,
+    1e-16
+  );
+  check(
+    "Published 2X Gibson Assembly MM: enzyme components keep fold-X inputs as entered",
+    "C1/C2 units are X; labels carry U/µL. This is the user’s encoding, not a cited unit conversion.",
+    0,
+    flag(
+      recipe.components[1].label === "10 U/\u03bcl T5 exonuclease" &&
+        recipe.components[1].stockConc.value === 10 &&
+        recipe.components[1].stockConc.unit === "X" &&
+        recipe.components[1].finalConc.value === 0.008 &&
+        recipe.components[1].finalConc.unit === "X" &&
+        recipe.components[2].stockConc.unit === "X" &&
+        recipe.components[2].finalConc.value === 0.05 &&
+        recipe.components[3].stockConc.value === 40 &&
+        recipe.components[3].finalConc.value === 8 &&
+        Math.abs(prep.components[0].volumeL - recipe.components[0].volumeL) < 1e-18 &&
+        Math.abs(prep.components[1].volumeL - recipe.components[1].volumeL) < 1e-18 &&
+        Math.abs(prep.components[2].volumeL - recipe.components[2].volumeL) < 1e-18 &&
+        Math.abs(prep.components[3].volumeL - recipe.components[3].volumeL) < 1e-18 &&
+        Math.abs(prep.waterL - recipe.waterL) < 1e-18
+    ),
+    0
+  );
+}
+
+{
+  const items = recipeNavItems([
+    loadPublishedRecipe("5x-iso-buffer.json"),
+    loadPublishedRecipe("2x-gibson-assembly-mm.json"),
+    loadPublishedRecipe("san-digestion-buffer.json"),
+  ]);
+  check(
+    "Published recipe nav order: 5X ISO Buffer, 2X Gibson Assembly MM, SAN digestion buffer",
+    "Stable article ids; hrefs are in-page anchors",
+    3,
+    items.length === 3 &&
+      items[0].label === "5X ISO Buffer" &&
+      items[0].href === "#recipe-r-mx76jyac-dfm4wf" &&
+      items[1].label === "2X Gibson Assembly MM" &&
+      items[1].href === "#recipe-r-mx76se2t-stf336" &&
+      items[2].label === "SAN digestion buffer" &&
+      items[2].href === "#recipe-r-mx7638h8-9s5n1d"
+      ? 3
+      : items.length,
     0
   );
 }

@@ -1,0 +1,96 @@
+{
+  "id": "r-mx76jyac-dfm4wf",
+  "name": "5X ISO Buffer",
+  "origin": "user-posted-local",
+  "originLabel": "User-posted on this browser. Not a cited published source.",
+  "postedAt": "2026-12-03T06:34:59.028Z",
+  "finalVolume": {
+    "value": 6,
+    "unit": "mL"
+  },
+  "finalVolumeL": 0.006,
+  "components": [
+    {
+      "label": "Tris-HCl pH 7.5",
+      "mode": "stock",
+      "stockConc": {
+        "value": 1,
+        "unit": "M"
+      },
+      "finalConc": {
+        "value": 500,
+        "unit": "mM"
+      },
+      "volumeL": 0.003
+    },
+    {
+      "label": "MgCl2*H2O",
+      "mode": "stock",
+      "stockConc": {
+        "value": 1,
+        "unit": "M"
+      },
+      "finalConc": {
+        "value": 50,
+        "unit": "mM"
+      },
+      "volumeL": 0.00030000000000000003
+    },
+    {
+      "label": "dNTP mix",
+      "mode": "stock",
+      "stockConc": {
+        "value": 100,
+        "unit": "mM"
+      },
+      "finalConc": {
+        "value": 4,
+        "unit": "mM"
+      },
+      "volumeL": 0.00024
+    },
+    {
+      "label": "DTT",
+      "mode": "stock",
+      "stockConc": {
+        "value": 1,
+        "unit": "M"
+      },
+      "finalConc": {
+        "value": 50,
+        "unit": "mM"
+      },
+      "volumeL": 0.00030000000000000003
+    },
+    {
+      "label": "PEG-8000",
+      "mode": "solid",
+      "finalConc": {
+        "value": 31.25,
+        "unit": "mM"
+      },
+      "mw": {
+        "value": 8000,
+        "unit": "g/mol"
+      },
+      "massG": 1.5,
+      "moles": 0.0001875
+    },
+    {
+      "label": "NAD",
+      "mode": "stock",
+      "stockConc": {
+        "value": 100,
+        "unit": "mM"
+      },
+      "finalConc": {
+        "value": 5,
+        "unit": "mM"
+      },
+      "volumeL": 0.0003
+    }
+  ],
+  "waterL": 0.0018599999999999997,
+  "waterOverflow": false,
+  "totalStockVolumeL": 0.0041400000000000005
+}

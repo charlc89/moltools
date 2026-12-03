@@ -25,8 +25,12 @@
     <div class="reagents-layout">
       <nav class="recipe-nav" id="recipe-nav" aria-label="Recipes">
         <p class="recipe-nav-heading">Recipes</p>
-        <p class="recipe-nav-empty" id="recipe-nav-empty">No recipes yet</p>
-        <ol class="recipe-nav-list" id="recipe-nav-list" hidden></ol>
+        <p class="recipe-nav-empty" id="recipe-nav-empty" hidden>No recipes yet</p>
+        <ol class="recipe-nav-list" id="recipe-nav-list">
+          <li><a href="#recipe-r-mx76jyac-dfm4wf">5X ISO Buffer</a></li>
+          <li><a href="#recipe-r-mx76se2t-stf336">2X Gibson Assembly MM</a></li>
+          <li><a href="#recipe-r-mx7638h8-9s5n1d">SAN digestion buffer</a></li>
+        </ol>
       </nav>
       <div class="reagents-body">
     <h1>Reagents</h1>
@@ -146,12 +150,183 @@
 
     <section id="recipes" class="recipes-section">
       <h2>Recipes</h2>
-      <p>Use <strong>Post recipe</strong> after the amounts have been calculated to add a preparation to this list. Public, cited recipes will also appear here when compositions are supplied; none have been supplied yet.</p>
-      <p class="hint">Posted recipes are stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a recipe to the public repository from the browser. Use Copy or Download if you want to send a recipe for the public page. This is not a protocol list, and no buffer, commercial formulation, or enzyme recipe has been filled in by default.</p>
-      <div id="recipe-list" class="recipe-list" data-recipes="empty">
-        <!-- Public or cited recipes, when supplied, belong here as article.recipe with a stable id. None are shipped. -->
+      <p>The three preparations below were supplied for this public page. They are user-supplied component amounts, not a cited published source, and not a protocol: no incubation times or assembly steps are given. Use <strong>Post recipe</strong> after the amounts have been calculated to add a preparation of your own; those local entries appear in addition to this list and stay in this browser only.</p>
+      <p class="hint">A recipe you post yourself is stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a recipe to the public repository from the browser. Use Copy or Download if you want to send a locally posted recipe for the public page.</p>
+      <div id="recipe-list" class="recipe-list" data-recipes="present">
+        <!-- Public user-supplied recipes. Do not place these inside #posted-recipe-list; that list is for localStorage entries only. -->
+      <article class="recipe" id="recipe-r-mx76jyac-dfm4wf" data-recipe-id="r-mx76jyac-dfm4wf" tabindex="-1">
+        <h3>5X ISO Buffer</h3>
+        <p class="recipe-source">User-supplied recipe on this public page. Not a cited published source.</p>
+        <p>Final volume: <strong>6 mL</strong></p>
+        <table class="recipe-components">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Mode</th>
+              <th>Inputs</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Tris-HCl pH 7.5</td>
+              <td>From a stock solution</td>
+              <td>C1 = 1 M; C2 = 500 mM</td>
+              <td>3 mL</td>
+            </tr>
+            <tr>
+              <td>MgCl2*H2O</td>
+              <td>From a stock solution</td>
+              <td>C1 = 1 M; C2 = 50 mM</td>
+              <td>0.3 mL</td>
+            </tr>
+            <tr>
+              <td>dNTP mix</td>
+              <td>From a stock solution</td>
+              <td>C1 = 100 mM; C2 = 4 mM</td>
+              <td>0.24 mL</td>
+            </tr>
+            <tr>
+              <td>DTT</td>
+              <td>From a stock solution</td>
+              <td>C1 = 1 M; C2 = 50 mM</td>
+              <td>0.3 mL</td>
+            </tr>
+            <tr>
+              <td>PEG-8000</td>
+              <td>Solid / from formula weight</td>
+              <td>c = 31.25 mM; MW = 8000 g/mol</td>
+              <td>1.5 g</td>
+            </tr>
+            <tr>
+              <td>NAD</td>
+              <td>From a stock solution</td>
+              <td>C1 = 100 mM; C2 = 5 mM</td>
+              <td>0.3 mL</td>
+            </tr>
+            <tr>
+              <td>Water / diluent</td>
+              <td>Remainder</td>
+              <td>V<sub>final</sub> − Σ V<sub>stock</sub></td>
+              <td>1.86 mL</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total volume</td>
+              <td></td>
+              <td></td>
+              <td>6 mL</td>
+            </tr>
+          </tfoot>
+        </table>
+      </article>
+      <article class="recipe" id="recipe-r-mx76se2t-stf336" data-recipe-id="r-mx76se2t-stf336" tabindex="-1">
+        <h3>2X Gibson Assembly MM</h3>
+        <p class="recipe-source">User-supplied recipe on this public page. Not a cited published source.</p>
+        <p>Final volume: <strong>1.2 mL</strong></p>
+        <table class="recipe-components">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Mode</th>
+              <th>Inputs</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>5X ISO Buffer</td>
+              <td>From a stock solution</td>
+              <td>C1 = 5 ×; C2 = 2 ×</td>
+              <td>0.48 mL</td>
+            </tr>
+            <tr>
+              <td>10 U/μl T5 exonuclease</td>
+              <td>From a stock solution</td>
+              <td>C1 = 10 ×; C2 = 0.008 ×</td>
+              <td>0.96 µL</td>
+            </tr>
+            <tr>
+              <td>2 U/μl Phusion polymerase</td>
+              <td>From a stock solution</td>
+              <td>C1 = 2 ×; C2 = 0.05 ×</td>
+              <td>0.03 mL</td>
+            </tr>
+            <tr>
+              <td>40 U/μl Taq ligase</td>
+              <td>From a stock solution</td>
+              <td>C1 = 40 ×; C2 = 8 ×</td>
+              <td>0.24 mL</td>
+            </tr>
+            <tr>
+              <td>Water / diluent</td>
+              <td>Remainder</td>
+              <td>V<sub>final</sub> − Σ V<sub>stock</sub></td>
+              <td>0.44904 mL</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total volume</td>
+              <td></td>
+              <td></td>
+              <td>1.2 mL</td>
+            </tr>
+          </tfoot>
+        </table>
+      </article>
+      <article class="recipe" id="recipe-r-mx7638h8-9s5n1d" data-recipe-id="r-mx7638h8-9s5n1d" tabindex="-1">
+        <h3>SAN digestion buffer</h3>
+        <p class="recipe-source">User-supplied recipe on this public page. Not a cited published source.</p>
+        <p>Final volume: <strong>20 mL</strong></p>
+        <table class="recipe-components">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Mode</th>
+              <th>Inputs</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>NaCl</td>
+              <td>From a stock solution</td>
+              <td>C1 = 5 M; C2 = 500 mM</td>
+              <td>2 mL</td>
+            </tr>
+            <tr>
+              <td>Tris</td>
+              <td>From a stock solution</td>
+              <td>C1 = 1 M; C2 = 40 mM</td>
+              <td>0.8 mL</td>
+            </tr>
+            <tr>
+              <td>MgCl2*6H2O</td>
+              <td>From a stock solution</td>
+              <td>C1 = 1 M; C2 = 10 mM</td>
+              <td>0.2 mL</td>
+            </tr>
+            <tr>
+              <td>Water / diluent</td>
+              <td>Remainder</td>
+              <td>V<sub>final</sub> − Σ V<sub>stock</sub></td>
+              <td>17 mL</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total volume</td>
+              <td></td>
+              <td></td>
+              <td>20 mL</td>
+            </tr>
+          </tfoot>
+        </table>
+      </article>
         <div id="posted-recipe-list"></div>
-        <p class="empty-recipes" id="recipes-empty">No recipes yet.</p>
+        <p class="empty-recipes" id="recipes-empty" hidden>No recipes yet.</p>
       </div>
     </section>
 
