@@ -833,17 +833,19 @@ table.stacks th {
 
 .protocol-plate-layout {
   border-collapse: collapse;
-  font-size: 0.7rem;
+  font-size: 0.62rem;
   line-height: 1.2;
   width: max-content;
 }
 
 .protocol-plate-layout td {
   border: 1px solid var(--line);
-  padding: 0.2rem 0.25rem;
+  padding: 0.2rem 0.2rem;
   text-align: center;
   vertical-align: middle;
-  min-width: 2.55rem;
+  min-width: 3.1rem;
+  max-width: 5.6rem;
+  overflow-wrap: anywhere;
 }
 
 .protocol-plate-layout td.plate-pbs {

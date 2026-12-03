@@ -4,10 +4,51 @@
   "origin": "user-supplied-document",
   "originLabel": "User-supplied protocol from the attached document. Not a cited published source.",
   "source": null,
-  "materials": [],
+  "materials": [
+    {
+      "name": "Sacituzumab govitecan",
+      "amount": "25.6 µL of 62.5 µM stock in 400 µL (with 374.4 µL medium)",
+      "note": "4 µM working/start concentration for the 1:4 dilution series. 50 µL of diluent is added per well."
+    },
+    {
+      "name": "Medium",
+      "amount": "374.4 µL in the 400 µL start mix; 50 µL per Veh. and Untr. well",
+      "note": ""
+    },
+    {
+      "name": "Cells",
+      "amount": "60000 cells/mL; at least 3 mL; 1.8×10^5 in total",
+      "note": ""
+    },
+    {
+      "name": "Plate",
+      "amount": "",
+      "note": "Used for seeding and for reading at 450 nm. The layout is 8×12 as shown."
+    },
+    {
+      "name": "PBS",
+      "amount": "",
+      "note": "Named in the plate layout. No amount is given."
+    },
+    {
+      "name": "20% DMSO",
+      "amount": "50 µL per DMSO well",
+      "note": ""
+    },
+    {
+      "name": "XTT solution",
+      "amount": "100 µL per well",
+      "note": "Also named XTT Assay Buffer in the Day 3 heading. Thaw; add 1000X PMS."
+    },
+    {
+      "name": "1000X PMS",
+      "amount": "",
+      "note": "Added to the XTT solution. No volume is given."
+    }
+  ],
   "notes": null,
   "steps": [
-    "Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)",
+    "Prepare the Sacituzumab govitecan 1:4 dilution series starting from 4 µM, prepared from 62.5 µM stock. Start with 400 µL (25.6 µL stock + 374.4 µL medium).",
     "Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total.",
     "Seed 50ul of the cells according to the following layout:",
     "Add 50ul Sacituzumab govitecan diluent into each well.",
@@ -23,7 +64,7 @@
       "heading": "Day 0 (Morning 24/11/26 11:30 AM): Cell seeding",
       "steps": [
         {
-          "text": "Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)"
+          "text": "Prepare the Sacituzumab govitecan 1:4 dilution series starting from 4 µM, prepared from 62.5 µM stock. Start with 400 µL (25.6 µL stock + 374.4 µL medium)."
         },
         {
           "text": "Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total."
@@ -146,73 +187,31 @@
                   "text": "Veh."
                 },
                 {
-                  "text": "1.5nM"
+                  "text": "4 µM"
                 },
                 {
-                  "text": "4.6nM"
+                  "text": "1 µM"
                 },
                 {
-                  "text": "14nM"
+                  "text": "0.25 µM"
                 },
                 {
-                  "text": "41nM"
+                  "text": "0.0625 µM"
                 },
                 {
-                  "text": "123nM"
+                  "text": "0.015625 µM"
                 },
                 {
-                  "text": "370nM"
+                  "text": "3.90625×10⁻³ µM"
                 },
                 {
-                  "text": "1.11uM"
+                  "text": "9.765625×10⁻⁴ µM"
                 },
                 {
-                  "text": "3.33uM"
+                  "text": "2.44140625×10⁻⁴ µM"
                 },
                 {
-                  "text": "10uM"
-                },
-                {
-                  "text": "PBS",
-                  "fill": "404040",
-                  "color": "FFFFFF"
-                }
-              ],
-              [
-                {
-                  "text": "PBS",
-                  "fill": "404040",
-                  "color": "FFFFFF"
-                },
-                {
-                  "text": "Veh."
-                },
-                {
-                  "text": "1.5nM"
-                },
-                {
-                  "text": "4.6nM"
-                },
-                {
-                  "text": "14nM"
-                },
-                {
-                  "text": "41nM"
-                },
-                {
-                  "text": "123nM"
-                },
-                {
-                  "text": "370nM"
-                },
-                {
-                  "text": "1.11uM"
-                },
-                {
-                  "text": "3.33uM"
-                },
-                {
-                  "text": "10uM"
+                  "text": "6.103515625×10⁻⁵ µM"
                 },
                 {
                   "text": "PBS",
@@ -230,31 +229,31 @@
                   "text": "Veh."
                 },
                 {
-                  "text": "1.5nM"
+                  "text": "4 µM"
                 },
                 {
-                  "text": "4.6nM"
+                  "text": "1 µM"
                 },
                 {
-                  "text": "14nM"
+                  "text": "0.25 µM"
                 },
                 {
-                  "text": "41nM"
+                  "text": "0.0625 µM"
                 },
                 {
-                  "text": "123nM"
+                  "text": "0.015625 µM"
                 },
                 {
-                  "text": "370nM"
+                  "text": "3.90625×10⁻³ µM"
                 },
                 {
-                  "text": "1.11uM"
+                  "text": "9.765625×10⁻⁴ µM"
                 },
                 {
-                  "text": "3.33uM"
+                  "text": "2.44140625×10⁻⁴ µM"
                 },
                 {
-                  "text": "10uM"
+                  "text": "6.103515625×10⁻⁵ µM"
                 },
                 {
                   "text": "PBS",
@@ -272,31 +271,73 @@
                   "text": "Veh."
                 },
                 {
-                  "text": "1.5nM"
+                  "text": "4 µM"
                 },
                 {
-                  "text": "4.6nM"
+                  "text": "1 µM"
                 },
                 {
-                  "text": "14nM"
+                  "text": "0.25 µM"
                 },
                 {
-                  "text": "41nM"
+                  "text": "0.0625 µM"
                 },
                 {
-                  "text": "123nM"
+                  "text": "0.015625 µM"
                 },
                 {
-                  "text": "370nM"
+                  "text": "3.90625×10⁻³ µM"
                 },
                 {
-                  "text": "1.11uM"
+                  "text": "9.765625×10⁻⁴ µM"
                 },
                 {
-                  "text": "3.33uM"
+                  "text": "2.44140625×10⁻⁴ µM"
                 },
                 {
-                  "text": "10uM"
+                  "text": "6.103515625×10⁻⁵ µM"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "Veh."
+                },
+                {
+                  "text": "4 µM"
+                },
+                {
+                  "text": "1 µM"
+                },
+                {
+                  "text": "0.25 µM"
+                },
+                {
+                  "text": "0.0625 µM"
+                },
+                {
+                  "text": "0.015625 µM"
+                },
+                {
+                  "text": "3.90625×10⁻³ µM"
+                },
+                {
+                  "text": "9.765625×10⁻⁴ µM"
+                },
+                {
+                  "text": "2.44140625×10⁻⁴ µM"
+                },
+                {
+                  "text": "6.103515625×10⁻⁵ µM"
                 },
                 {
                   "text": "PBS",

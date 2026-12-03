@@ -3331,15 +3331,15 @@ function publishedProtocolSteps(protocol) {
   const row2 = layout.rows[2].map((c) => c.text);
   const items = protocolNavItems([protocol]);
 
+  const materialNames = protocol.materials.map((row) => row.name);
   check(
     "Published XTT TROP2 ADC: identity, title, and no source citation",
-    "data/protocols/xtt-trop2-adc.json, id p-xtt-trop2-adc, as written in the attached document",
+    "data/protocols/xtt-trop2-adc.json, id p-xtt-trop2-adc; materials are taken from the protocol, not invented as a published source",
     0,
     flag(
       protocol.id === "p-xtt-trop2-adc" &&
         protocol.title === "XTT TROP2 ADC" &&
         protocol.source == null &&
-        protocol.materials.length === 0 &&
         protocol.notes == null &&
         protocolArticleId(protocol) === "protocol-p-xtt-trop2-adc"
     ),
@@ -3358,12 +3358,14 @@ function publishedProtocolSteps(protocol) {
       : protocol.sections.length,
     0
   );
+  const dilution =
+    "Prepare the Sacituzumab govitecan 1:4 dilution series starting from 4 µM, prepared from 62.5 µM stock. Start with 400 µL (25.6 µL stock + 374.4 µL medium).";
   check(
-    "Published XTT TROP2 ADC: ten step texts match the document wording and units",
-    "Units and order kept as written (uM, uL, ul, 37C, 1.8x10^5, 1000X PMS); no rewritten steps",
+    "Published XTT TROP2 ADC: Day 0 dilution sentence starts at 4 µM from 62.5 µM stock",
+    "Volumes unchanged: 25.6 µL + 374.4 µL = 400 µL; 25.6/400 × 62.5 = 4. Other step wording kept as written",
     10,
     steps.length === 10 &&
-      steps[0] === "Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)" &&
+      steps[0] === dilution &&
       steps[1] === "Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total." &&
       steps[2] === "Seed 50ul of the cells according to the following layout:" &&
       steps[3] === "Add 50ul Sacituzumab govitecan diluent into each well." &&
@@ -3377,9 +3379,39 @@ function publishedProtocolSteps(protocol) {
       : steps.length,
     0
   );
+  const series = [
+    "4 µM",
+    "1 µM",
+    "0.25 µM",
+    "0.0625 µM",
+    "0.015625 µM",
+    "3.90625×10⁻³ µM",
+    "9.765625×10⁻⁴ µM",
+    "2.44140625×10⁻⁴ µM",
+    "6.103515625×10⁻⁵ µM",
+  ];
+  const seriesValues = row2.slice(2, 11).map((label) => {
+    const s = label
+      .replace(" µM", "")
+      .replaceAll("×10", "e")
+      .replaceAll(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (ch) => ({
+        "⁻": "-",
+        "⁰": "0",
+        "¹": "1",
+        "²": "2",
+        "³": "3",
+        "⁴": "4",
+        "⁵": "5",
+        "⁶": "6",
+        "⁷": "7",
+        "⁸": "8",
+        "⁹": "9",
+      })[ch]);
+    return Number(s);
+  });
   check(
-    "Published XTT TROP2 ADC: plate layout is 8×12 with the document’s well labels",
-    "PBS border; row of blank/Untr./DMSO; four rows Veh. through 10uM; a row of blanks; no added A–H or 1–12 headers",
+    "Published XTT TROP2 ADC: plate layout keeps structure and uses a 4-fold series from 4 µM",
+    "Nine concentration columns after Veh.: 4, 1, 0.25, 0.0625, … µM; PBS border, blank/Untr./DMSO, Veh., blank row unchanged; no A–H or 1–12 headers",
     96,
     layout.rows.length === 8 &&
       layout.rows.every((row) => row.length === 12) &&
@@ -3389,7 +3421,9 @@ function publishedProtocolSteps(protocol) {
       cells.filter((c) => c.text === "Untr.").length === 3 &&
       cells.filter((c) => c.text === "DMSO").length === 3 &&
       cells.filter((c) => c.text === "Veh.").length === 4 &&
-      JSON.stringify(row2) === JSON.stringify(["PBS", "Veh.", "1.5nM", "4.6nM", "14nM", "41nM", "123nM", "370nM", "1.11uM", "3.33uM", "10uM", "PBS"]) &&
+      JSON.stringify(row2) === JSON.stringify(["PBS", "Veh.", ...series, "PBS"]) &&
+      seriesValues.length === 9 &&
+      seriesValues.every((v, i) => Math.abs(v - 4 / 4 ** i) < 1e-18) &&
       JSON.stringify(layout.rows[2]) === JSON.stringify(layout.rows[3]) &&
       JSON.stringify(layout.rows[2]) === JSON.stringify(layout.rows[4]) &&
       JSON.stringify(layout.rows[2]) === JSON.stringify(layout.rows[5]) &&
@@ -3399,8 +3433,41 @@ function publishedProtocolSteps(protocol) {
     0
   );
   check(
+    "Published XTT TROP2 ADC: materials list uses only reagents and amounts named in the protocol",
+    "No catalog numbers or invented volumes; PBS and 1000X PMS listed without an amount; XTT Assay Buffer noted as the Day 3 name",
+    8,
+    protocol.materials.length === 8 &&
+      JSON.stringify(materialNames) ===
+        JSON.stringify([
+          "Sacituzumab govitecan",
+          "Medium",
+          "Cells",
+          "Plate",
+          "PBS",
+          "20% DMSO",
+          "XTT solution",
+          "1000X PMS",
+        ]) &&
+      protocol.materials[0].amount.includes("25.6 µL") &&
+      protocol.materials[0].amount.includes("62.5 µM") &&
+      protocol.materials[0].amount.includes("400 µL") &&
+      protocol.materials[0].note.includes("4 µM") &&
+      protocol.materials[2].amount.includes("60000 cells/mL") &&
+      protocol.materials[2].amount.includes("3 mL") &&
+      protocol.materials[2].amount.includes("1.8×10^5") &&
+      protocol.materials[4].amount === "" &&
+      protocol.materials[5].amount.includes("50 µL") &&
+      protocol.materials[6].amount.includes("100 µL") &&
+      protocol.materials[6].note.includes("XTT Assay Buffer") &&
+      protocol.materials[7].amount === "" &&
+      protocol.materials.every((row) => !/cat\.?\s*#|catalog|SKU|CatNo/i.test(`${row.amount} ${row.note}`))
+      ? 8
+      : protocol.materials.length,
+    0
+  );
+  check(
     "Published XTT TROP2 ADC: public article and nav are static and outside the localStorage list",
-    "protocols.html article id protocol-p-xtt-trop2-adc precedes #posted-protocol-list; wording and layout labels appear in the HTML",
+    "protocols.html article id protocol-p-xtt-trop2-adc precedes #posted-protocol-list; revised wording, materials, and layout labels appear in the HTML",
     0,
     flag(
       articleStart > 0 &&
@@ -3410,12 +3477,17 @@ function publishedProtocolSteps(protocol) {
         page.includes("User-supplied protocol from the attached document. Not a cited published source.") &&
         page.includes("Day 0 (Morning 24/11/26 11:30 AM): Cell seeding") &&
         page.includes("Day 3 (Morning 27/11/26 11:00 AM): Add XTT Assay Buffer") &&
-        page.includes("Start with 400uL.(25.6ul stock + 374.4ul medium)") &&
+        page.includes(dilution) &&
         page.includes("1.8x10^5 cells in total.") &&
         page.includes("Incubate 4 hours at 37C incubator.") &&
         page.includes(">Untr.<") &&
-        page.includes(">1.11uM<") &&
-        page.includes(">10uM<") &&
+        page.includes(">4 µM<") &&
+        page.includes(">6.103515625×10⁻⁵ µM<") &&
+        !page.includes(">10uM<") &&
+        !page.includes(">1.11uM<") &&
+        !page.includes("No materials listed.") &&
+        page.includes("<td>Sacituzumab govitecan</td>") &&
+        page.includes("<td>1000X PMS</td>") &&
         items.length === 1 &&
         items[0].label === "XTT TROP2 ADC" &&
         items[0].href === "#protocol-p-xtt-trop2-adc"
