@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NGS sample mixing — moltools</title>
+  <meta name="description" content="NGS library mixing volumes from Qubit concentration and desired reads, using the arithmetic in the attached mixing workbook.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Pages">
+      <a href="ligation.html">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html">Molarity</a>
+      <a href="dsdna.html">dsDNA</a>
+      <a href="tm.html">Tm</a>
+      <a href="reagents.html">Reagents</a>
+      <a href="ngs-mix.html" aria-current="page">NGS mix</a>
+      <a href="protocols.html">Protocols</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>NGS sample mixing</h1>
+    <p class="lead">Volumes for pooling NGS libraries so each sample’s contribution is proportional to the reads requested. The arithmetic is taken from the attached workbook (sheets Mixing (Flu), Mixing (Macrophage), and Mixing (All)). This is not a published kit protocol; the workbook does not cite a source.</p>
+
+    <div class="formula">
+      Conc. (nM), column B: B<sub>i</sub> = (J<sub>i</sub> × 1&nbsp;000&nbsp;000) / (400 × 660)<br>
+      Vol. (µL), column C: C<sub>i</sub> = H<sub>3</sub> × G<sub>3</sub> × F<sub>i</sub> / F<sub>31</sub> / B<sub>i</sub><br>
+      mole, column D: D<sub>i</sub> = B<sub>i</sub> × C<sub>i</sub><br>
+      Totals: C<sub>31</sub> = Σ C<sub>i</sub>, F<sub>31</sub> = Σ F<sub>i</sub>, pool conc. H<sub>32</sub> = (Σ D<sub>i</sub>) / C<sub>31</sub><br>
+      Pool ng/µL, J<sub>32</sub> = H<sub>32</sub> × (400 × 660) / 1&nbsp;000&nbsp;000
+    </div>
+    <p class="note">J is Qubit concentration in ng/µL (Mixing (Flu)!J2). G<sub>3</sub> is Vol desired (µL) and H<sub>3</sub> is Conc. desired (nM), shared across rows. F<sub>i</sub> is Reads desired (M). The numbers 400 and 660 are written into every B and J formula on all three sheets; they are not labeled in a cell and are not inputs. This page uses those written constants (400 as bp, 660 as g·mol<sup>−1</sup>·bp<sup>−1</sup>) and does not substitute the 650 g·mol<sup>−1</sup>·bp<sup>−1</sup> used on the dsDNA page. Mixing (All)!C33 is 20 − C<sub>31</sub>: the 20 is a constant in that formula, not Vol desired (G<sub>3</sub> is 30 µL on that sheet). A hidden column I (“Conc. Used”) contains <code>=#REF!/C3</code> and is not calculated. Missing inputs are left blank. A negative water remainder is shown and is not rescaled.</p>
+
+    <form id="form" class="panel grid" novalidate>
+      <div class="grid grid-2">
+        <label>Vol desired (µL) <span class="hint">(G3)</span>
+          <input type="number" id="vol-desired" name="vol-desired" inputmode="decimal" min="0" step="any">
+        </label>
+        <label>Conc. desired (nM) <span class="hint">(H3)</span>
+          <input type="number" id="conc-desired" name="conc-desired" inputmode="decimal" min="0" step="any">
+        </label>
+      </div>
+      <label>Water-adjustment target (µL) <span class="hint">(optional; Mixing (All)!C33 uses the constant 20, not G3)</span>
+        <input type="number" id="water-target" name="water-target" inputmode="decimal" step="any" placeholder="Leave blank to omit the +H2O row">
+      </label>
+
+      <div class="insert-section">
+        <h2 class="panel-title">Samples</h2>
+        <p class="hint">Each row is one library: a label, Qubit concentration (ng/µL), and reads desired (M). Add or remove rows as needed. The workbook sums rows 3–30 (up to 28 samples); the same per-sample formulas are used for any number of rows.</p>
+        <div id="samples" class="insert-list"></div>
+        <div class="btn-row">
+          <button type="button" id="add-sample" class="secondary">Add sample</button>
+        </div>
+      </div>
+    </form>
+
+    <template id="sample-template">
+      <fieldset class="insert-card" data-sample>
+        <legend class="insert-legend">Sample</legend>
+        <div class="insert-head">
+          <label>Label
+            <input type="text" data-field="label" maxlength="80" autocomplete="off">
+          </label>
+          <button type="button" class="secondary remove-sample">Remove</button>
+        </div>
+        <div class="grid grid-2">
+          <label>Qubit conc. (ng/µL) <span class="hint">(J)</span>
+            <input type="number" data-field="qubit" inputmode="decimal" min="0" step="any">
+          </label>
+          <label>Reads desired (M) <span class="hint">(F)</span>
+            <input type="number" data-field="reads" inputmode="decimal" min="0" step="any">
+          </label>
+        </div>
+      </fieldset>
+    </template>
+
+    <div id="error" class="warn" hidden></div>
+    <div id="results" class="results" hidden></div>
+
+    <section class="source">
+      <h2>Workbook formulas</h2>
+      <p>Extracted from the attached Excel workbook. Sheet names and cells are given. No kit protocol is cited in the file.</p>
+      <ul>
+        <li>Sheets: Mixing (Flu), Mixing (Macrophage), Mixing (All). The mixing formulas are the same on all three; Mixing (All) also has the +H2O / diluted row.</li>
+        <li>B<sub>i</sub> (Conc. (nM); some sheets label the column “1x” under a “Conc. (nM)” heading in B1): <code>=(J3*1000000)/(400*660)</code> (e.g. Mixing (Flu)!B3).</li>
+        <li>C<sub>i</sub> (Vol. (µL)): <code>=$H$3*$G$3*F3/$F$31/B3</code> (e.g. Mixing (Flu)!C3).</li>
+        <li>D<sub>i</sub> (header “mole” on Mixing (Flu); no unit is written): <code>=B3*C3</code>. The product is in nM·µL.</li>
+        <li>C31: <code>=SUM(C3:C30)</code>. F31: <code>=SUM(F3:F30)</code>.</li>
+        <li>H32 (labeled “Conc.”): <code>=SUM(D3:D30)/$C$31</code>. J32: <code>=H32*(400*660)/1000000</code> (ng/µL).</li>
+        <li>Mixing (All)!C33 (labeled “+H2O”): <code>=20-C31</code>. H33 (labeled “diluted”): <code>=H32*C31/(C31+C33)</code>. J33: <code>=H33*(400*660)/1000000</code>.</li>
+        <li>Column I is hidden and the formula <code>=#REF!/C3</code> is broken in the workbook. It is not computed here.</li>
+      </ul>
+    </section>
+
+    <section class="source">
+      <h2>Worked examples from the workbook</h2>
+      <p>Cached values from the three sheets, compared at the same inputs. The sheet displays two decimal places; the numbers below are the stored values. This is the workbook’s arithmetic, not a protocol.</p>
+      <h3>Mixing (Flu)</h3>
+      <p>G3 = 20 µL, H3 = 200 nM. Four samples, 80 M reads each (F31 = 320). No +H2O row on this sheet.</p>
+      <ul>
+        <li>Inf-Ctr-N2, J3 = 107 ng/µL → B3 = 405.3030303030303 nM, C3 = 2.467289719626168 µL, D3 = 1000 nM·µL</li>
+        <li>Inf-Ctr-N4, J4 = 123 → B4 = 465.90909090909093 nM, C4 = 2.146341463414634 µL, D4 = 999.9999999999999 nM·µL</li>
+        <li>Inf-HK68-N2, J5 = 110 → B5 = 416.6666666666667 nM, C5 = 2.4 µL, D5 = 1000 nM·µL</li>
+        <li>Inf-HK68-N4, J6 = 115 → B6 = 435.6060606060606 nM, C6 = 2.2956521739130435 µL, D6 = 1000.0000000000001 nM·µL</li>
+        <li>C31 = 9.309283356953845 µL, H32 = 429.6786172065631 nM, J32 = 113.43515494253266 ng/µL</li>
+      </ul>
+      <h3>Mixing (Macrophage)</h3>
+      <p>G3 = 25 µL, H3 = 200 nM. Eight samples, 5 M reads each (F31 = 40). No +H2O row on this sheet.</p>
+      <ul>
+        <li>R280K-veh-dp1, J3 = 108 ng/µL → C3 = 1.527777777777778 µL; each D<sub>i</sub> = 625 nM·µL</li>
+        <li>C31 = 12.839150969967644 µL, H32 = 389.43385054787626 nM, J32 = 102.81053654463933 ng/µL</li>
+      </ul>
+      <h3>Mixing (All)</h3>
+      <p>G3 = 30 µL, H3 = 60 nM. C33 uses the constant 20, not 30. F31 = 612 M. Water is negative and is not rescaled in the sheet.</p>
+      <ul>
+        <li>Flu, J3 = 130 ng/µL, F3 = 320 M → B3 = 492.42424242424244 nM, C3 = 1.91131221719457 µL, D3 = 941.1764705882352 nM·µL</li>
+        <li>Macrophage, J4 = 108, F4 = 40 → C4 = 0.2875816993464052 µL</li>
+        <li>QS1, J5 = 6.88, F5 = 174 → C5 = 19.637482900136796 µL</li>
+        <li>QS2, J6 = 4.8, F6 = 78 → C6 = 12.617647058823527 µL</li>
+        <li>C31 = 34.4540238755013 µL, H32 = 52.24353493525901 nM, J32 = 13.792293222908377 ng/µL</li>
+        <li>C33 = 20 − C31 = −14.4540238755013 µL, H33 = 90 nM, J33 = 23.76 ng/µL</li>
+      </ul>
+    </section>
+  </main>
+  <footer>
+    <p>No wet-lab protocols are invented or shipped as samples. Formula sources are listed on each calculator page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/ngs-mix-page.js"></script>
+</body>
+</html>

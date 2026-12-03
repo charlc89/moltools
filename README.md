@@ -5,7 +5,7 @@ Molecular biology lab calculators. Static HTML, CSS, and JavaScript, served from
 **Site:** https://charlc89.github.io/moltools/  
 **Repository:** https://github.com/charlc89/moltools
 
-Each calculator shows its formula, the inputs, and the substitution with the current numbers. The pages report DNA amounts, concentrations, volumes, melting temperatures, and reagent component amounts. They do not invent or ship sample wet-lab protocols. The Reagents page can store a user-posted recipe in that browser, and the Protocols page can store a user-posted protocol in that browser. No sample protocols are shipped.
+Each calculator shows its formula, the inputs, and the substitution with the current numbers. The pages report DNA amounts, concentrations, volumes, melting temperatures, reagent component amounts, and NGS library mixing volumes. They do not invent or ship sample wet-lab protocols. The Reagents page can store a user-posted recipe in that browser, and the Protocols page can store a user-posted protocol in that browser. No sample protocols are shipped.
 
 ## Calculators
 
@@ -17,6 +17,7 @@ Each calculator shows its formula, the inputs, and the substitution with the cur
 | [dsDNA mass / moles](https://charlc89.github.io/moltools/dsdna.html) | Mass ↔ moles for double-stranded DNA, using 650 g·mol⁻¹·bp⁻¹ |
 | [Melting temperature](https://charlc89.github.io/moltools/tm.html) | Wallace 2+4 and SantaLucia 1998, reported as two separate methods |
 | [Reagents](https://charlc89.github.io/moltools/reagents.html) | Component amounts for a shared final volume (solid mass from MW, or stock volume from C₁V₁ = C₂V₂). A completed preparation can be posted to the Recipes list in that browser |
+| [NGS mix](https://charlc89.github.io/moltools/ngs-mix.html) | Pool volumes from Qubit concentration (ng/µL) and desired reads, using the arithmetic in the attached mixing workbook |
 | [Protocols](https://charlc89.github.io/moltools/protocols.html) | Enter a protocol (title, optional source, materials, and steps) and post it to a list on that page. No sample protocol is supplied |
 
 This is a project GitHub Pages site, so the base path is `/moltools/`. Links and assets are relative to each page (all HTML files sit at the repository root).
@@ -54,6 +55,19 @@ After the amounts have been calculated, **Post recipe** adds the named preparati
 
 **Protocols.**  
 The Protocols page is an input form only. A title and at least one non-empty step are required to post; materials, source / citation, and notes are optional. Missing text is not invented. **Post protocol** appends the entry to a list on the same page, labeled as user-posted on that browser, not as a cited published source (a source the user entered is shown as user-entered). Posted protocols are stored in localStorage. This is a static GitHub Pages site and cannot publish a protocol to the public repository from the browser. Each locally posted protocol can be copied as plain text or downloaded as JSON, and can be removed from the local list. A narrow left-hand list of protocol titles jumps to that entry; on a narrow screen the same links sit in a compact list above the form. The public list is structured for later user-supplied protocols and ships empty: no sample protocol is included.
+
+**NGS sample mixing.**  
+Taken from an attached Excel workbook with three sheets — Mixing (Flu), Mixing (Macrophage), and Mixing (All) — that share the same mixing formulas. There is no cited kit or literature source in the file.
+
+For each sample *i*:  
+B_i (nM) = (J_i × 1 000 000) / (400 × 660), where J_i is Qubit concentration in ng/µL (Mixing (Flu)!B3 = `(J3*1000000)/(400*660)`).  
+C_i (µL) = H3 × G3 × F_i / F31 / B_i (Mixing (Flu)!C3 = `$H$3*$G$3*F3/$F$31/B3`). H3 is Conc. desired (nM), G3 is Vol desired (µL), F_i is reads desired (M), F31 = Σ F.  
+D_i = B_i × C_i (header “mole” on Mixing (Flu); the product is in nM·µL).  
+C31 = Σ C, H32 = (Σ D) / C31, J32 = H32 × (400 × 660) / 1 000 000 (ng/µL).
+
+The numbers 400 and 660 are written into every B and J formula. The workbook does not label them. This calculator uses those written constants (400 as bp, 660 as g·mol⁻¹·bp⁻¹) and does not substitute the 650 g·mol⁻¹·bp⁻¹ used on the dsDNA page.
+
+Mixing (All)!C33 (“+H2O”) is `=20-C31`. That 20 is a constant in the formula, not Vol desired (G3 is 30 µL on that sheet). H33 (“diluted”) = H32 × C31 / (C31 + C33); J33 = H33 × (400 × 660) / 1 000 000. A negative remainder is reported and is not rescaled. A hidden column I (“Conc. Used”) contains `=#REF!/C3` and is not calculated. Missing inputs are left blank.
 
 **dsDNA mass / moles.**  
 MW = length (bp) × 650 g·mol⁻¹·bp⁻¹.  

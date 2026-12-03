@@ -45,6 +45,12 @@ import {
   POSTED_PROTOCOL_ORIGIN_LABEL,
   protocolArticleId,
   protocolNavItems,
+  ngsMix,
+  ngsMixConcNmFromQubit,
+  ngsMixQubitFromConcNm,
+  NGS_MIX_FRAGMENT_BP,
+  NGS_MIX_G_PER_MOL_PER_BP,
+  NGS_MIX_WATER_TARGET_UL,
   tmWallace,
   tmSantaLucia1998,
 } from "../js/calc.js";
@@ -2834,6 +2840,330 @@ expectThrow(
         items[0].href === `#${protocolArticleId(protocol)}` &&
         items[0].label === "Notebook entry"
     ),
+    0
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// NGS sample mixing (workbook: Mixing (Flu), Mixing (Macrophage), Mixing (All))
+// ---------------------------------------------------------------------------
+
+{
+  check(
+    "NGS mix constants are the numbers written in the workbook formulas",
+    "Every B and J formula uses 400 and 660; Mixing (All)!C33 uses 20, not G3",
+    0,
+    flag(
+      NGS_MIX_FRAGMENT_BP === 400 &&
+        NGS_MIX_G_PER_MOL_PER_BP === 660 &&
+        NGS_MIX_WATER_TARGET_UL === 20
+    ),
+    0
+  );
+}
+
+{
+  // Mixing (Flu)!B3 = (J3*1000000)/(400*660), J3 = 107
+  const got = ngsMixConcNmFromQubit(107);
+  check(
+    "Mixing (Flu)!B3: Qubit 107 ng/µL → 405.3030303030303 nM",
+    "B3 = (107*1000000)/(400*660); cached workbook value",
+    405.3030303030303,
+    got,
+    1e-12
+  );
+  check(
+    "Inverse J32 formula recovers ng/µL from nM",
+    "J32 = H32*(400*660)/1000000 is the inverse of B = (J*1000000)/(400*660)",
+    107,
+    ngsMixQubitFromConcNm(got),
+    1e-12
+  );
+}
+
+{
+  const mix = ngsMix({
+    volDesiredUl: 20,
+    concDesiredNm: 200,
+    samples: [
+      { label: "Inf-Ctr-N2", qubitNgPerUl: 107, readsDesiredM: 80 },
+      { label: "Inf-Ctr-N4", qubitNgPerUl: 123, readsDesiredM: 80 },
+      { label: "Inf-HK68-N2", qubitNgPerUl: 110, readsDesiredM: 80 },
+      { label: "Inf-HK68-N4", qubitNgPerUl: 115, readsDesiredM: 80 },
+    ],
+  });
+  check(
+    "Mixing (Flu): Inf-Ctr-N2 volume C3",
+    "C3 = $H$3*$G$3*F3/$F$31/B3 with G3=20, H3=200, F3=80, F31=320, J3=107; cached C3=2.467289719626168",
+    2.467289719626168,
+    mix.samples[0].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): Inf-Ctr-N4 volume C4",
+    "J4=123; cached C4=2.146341463414634",
+    2.146341463414634,
+    mix.samples[1].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): Inf-HK68-N2 volume C5",
+    "J5=110; cached C5=2.4",
+    2.4,
+    mix.samples[2].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): Inf-HK68-N4 volume C6",
+    "J6=115; cached C6=2.2956521739130435",
+    2.2956521739130435,
+    mix.samples[3].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): mole D3 = B3*C3 is 1000 nM·µL",
+    "Mixing (Flu)!D3 = B3*C3; cached D3=1000. For equal reads, D_i = H3*G3*F_i/F31 = 200*20*80/320 = 1000",
+    1000,
+    mix.samples[0].mole,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): total volume C31",
+    "C31 = SUM(C3:C30); cached 9.309283356953845 µL",
+    9.309283356953845,
+    mix.totalVolUl,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): total reads F31",
+    "F31 = SUM(F3:F30) = 80+80+80+80 = 320",
+    320,
+    mix.totalReadsM,
+    0
+  );
+  check(
+    "Mixing (Flu): pool concentration H32",
+    "H32 = SUM(D3:D30)/$C$31; cached 429.6786172065631 nM",
+    429.6786172065631,
+    mix.poolConcNm,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): pool J32 in ng/µL",
+    "J32 = H32*(400*660)/1000000; cached 113.43515494253266 ng/µL",
+    113.43515494253266,
+    mix.poolConcNgPerUl,
+    1e-12
+  );
+  check(
+    "Mixing (Flu): no +H2O row when waterTargetUl is omitted",
+    "The Flu and Macrophage sheets have no C33; water is not invented",
+    0,
+    flag(mix.waterUl == null && mix.dilutedConcNm == null),
+    0
+  );
+}
+
+{
+  const mix = ngsMix({
+    volDesiredUl: 25,
+    concDesiredNm: 200,
+    samples: [
+      { label: "R280K-veh-dp1", qubitNgPerUl: 108, readsDesiredM: 5 },
+      { label: "R280K-veh-sp1", qubitNgPerUl: 114, readsDesiredM: 5 },
+      { label: "R280K-dec-dp1", qubitNgPerUl: 91.4, readsDesiredM: 5 },
+      { label: "R280K-dec-sp1", qubitNgPerUl: 109, readsDesiredM: 5 },
+      { label: "R280K-veh-dp2", qubitNgPerUl: 98.2, readsDesiredM: 5 },
+      { label: "R280K-veh-sp2", qubitNgPerUl: 94.9, readsDesiredM: 5 },
+      { label: "R280K-dec-dp2", qubitNgPerUl: 91.9, readsDesiredM: 5 },
+      { label: "R280K-dec-sp2", qubitNgPerUl: 124, readsDesiredM: 5 },
+    ],
+  });
+  check(
+    "Mixing (Macrophage): R280K-veh-dp1 volume C3",
+    "G3=25, H3=200, F=5 each, F31=40, J3=108; cached C3=1.527777777777778",
+    1.527777777777778,
+    mix.samples[0].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Macrophage): R280K-dec-dp1 volume C5 (Qubit 91.4)",
+    "cached C5=1.8052516411378556",
+    1.8052516411378556,
+    mix.samples[2].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Macrophage): R280K-dec-sp2 volume C10 (Qubit 124)",
+    "cached C10=1.3306451612903225",
+    1.3306451612903225,
+    mix.samples[7].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (Macrophage): each mole D_i is 625 nM·µL",
+    "D_i = H3*G3*F_i/F31 = 200*25*5/40 = 625; cached D3…D10 = 625",
+    625,
+    mix.samples.every((s) => Math.abs(s.mole - 625) < 1e-12) ? 625 : mix.samples[0].mole,
+    1e-12
+  );
+  check(
+    "Mixing (Macrophage): total volume C31",
+    "cached C31=12.839150969967644 µL",
+    12.839150969967644,
+    mix.totalVolUl,
+    1e-12
+  );
+  check(
+    "Mixing (Macrophage): pool H32",
+    "cached H32=389.43385054787626 nM",
+    389.43385054787626,
+    mix.poolConcNm,
+    1e-12
+  );
+  check(
+    "Mixing (Macrophage): pool J32",
+    "cached J32=102.81053654463933 ng/µL",
+    102.81053654463933,
+    mix.poolConcNgPerUl,
+    1e-12
+  );
+}
+
+{
+  const mix = ngsMix({
+    volDesiredUl: 30,
+    concDesiredNm: 60,
+    waterTargetUl: NGS_MIX_WATER_TARGET_UL,
+    samples: [
+      { label: "Flu", qubitNgPerUl: 130, readsDesiredM: 320 },
+      { label: "Macrophage", qubitNgPerUl: 108, readsDesiredM: 40 },
+      { label: "QS1", qubitNgPerUl: 6.88, readsDesiredM: 174 },
+      { label: "QS2", qubitNgPerUl: 4.8, readsDesiredM: 78 },
+    ],
+  });
+  check(
+    "Mixing (All): Flu volume C3",
+    "G3=30, H3=60, F3=320, F31=612, J3=130; cached C3=1.91131221719457",
+    1.91131221719457,
+    mix.samples[0].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): Macrophage volume C4",
+    "J4=108, F4=40; cached C4=0.2875816993464052",
+    0.2875816993464052,
+    mix.samples[1].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): QS1 volume C5",
+    "J5=6.88, F5=174; cached C5=19.637482900136796",
+    19.637482900136796,
+    mix.samples[2].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): QS2 volume C6",
+    "J6=4.8, F6=78; cached C6=12.617647058823527",
+    12.617647058823527,
+    mix.samples[3].volUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): total volume C31",
+    "cached C31=34.4540238755013 µL",
+    34.4540238755013,
+    mix.totalVolUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): total reads F31",
+    "320+40+174+78 = 612",
+    612,
+    mix.totalReadsM,
+    0
+  );
+  check(
+    "Mixing (All): pool H32",
+    "cached H32=52.24353493525901 nM",
+    52.24353493525901,
+    mix.poolConcNm,
+    1e-12
+  );
+  check(
+    "Mixing (All): pool J32",
+    "cached J32=13.792293222908377 ng/µL",
+    13.792293222908377,
+    mix.poolConcNgPerUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): +H2O C33 = 20−C31 is negative and is not clamped",
+    "C33 = 20-C31; cached −14.4540238755013 µL. The 20 is the constant in C33, not G3=30.",
+    -14.4540238755013,
+    mix.waterUl,
+    1e-12
+  );
+  check(
+    "Mixing (All): negative water is flagged as overflow, volumes not rescaled",
+    "waterOverflow is true; C3 remains 1.91131221719457 µL",
+    1,
+    mix.waterOverflow && Math.abs(mix.samples[0].volUl - 1.91131221719457) < 1e-12 ? 1 : 0,
+    0
+  );
+  check(
+    "Mixing (All): diluted H33",
+    "H33 = H32*C31/(C31+C33); cached 90 nM",
+    90,
+    mix.dilutedConcNm,
+    1e-12
+  );
+  check(
+    "Mixing (All): diluted J33",
+    "J33 = H33*(400*660)/1000000; cached 23.76 ng/µL",
+    23.76,
+    mix.dilutedConcNgPerUl,
+    1e-12
+  );
+}
+
+{
+  const mix = ngsMix({
+    volDesiredUl: 20,
+    concDesiredNm: 200,
+    samples: [
+      { label: "A", qubitNgPerUl: 107, readsDesiredM: 80 },
+      { label: "B", readsDesiredM: 80 },
+    ],
+  });
+  check(
+    "Missing Qubit concentration: that volume is not invented",
+    "Sample B has no J, so volUl is null and A is still calculated",
+    0,
+    flag(
+      mix.samples[1].volUl == null &&
+        mix.samples[1].concNm == null &&
+        mix.samples[1].missing.some((m) => /Qubit/i.test(m)) &&
+        mix.totalVolUl == null &&
+        mix.samples[0].concNm != null
+    ),
+    0
+  );
+}
+
+{
+  const mix = ngsMix({
+    volDesiredUl: 20,
+    concDesiredNm: 200,
+    samples: [{ label: "zero", qubitNgPerUl: 0, readsDesiredM: 80 }],
+  });
+  check(
+    "Zero Qubit concentration: volume is not calculated (division by B_i)",
+    "C_i = … / B_i is undefined when B_i = 0; the volume is not invented",
+    0,
+    flag(mix.samples[0].concNm === 0 && mix.samples[0].volUl == null && mix.samples[0].error),
     0
   );
 }

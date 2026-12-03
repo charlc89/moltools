@@ -1159,6 +1159,207 @@ export function protocolNavItems(protocols) {
   }));
 }
 
+/**
+ * NGS sample-mixing arithmetic from the attached workbook
+ * (sheets Mixing (Flu), Mixing (Macrophage), Mixing (All)).
+ *
+ * Every concentration formula writes the constants 400 and 660:
+ *   B_i = (J_i * 1000000) / (400 * 660)
+ * The workbook does not label those two numbers or cite a source.
+ * 400 is used as a fragment length in bp and 660 as g·mol⁻¹·bp⁻¹ in
+ * that written formula. This calculator does not substitute the 650
+ * g·mol⁻¹·bp⁻¹ used on the dsDNA page.
+ *
+ * Mixing (All)!C33 writes the constant 20, not Vol desired (G3).
+ */
+export const NGS_MIX_FRAGMENT_BP = 400;
+export const NGS_MIX_G_PER_MOL_PER_BP = 660;
+export const NGS_MIX_WATER_TARGET_UL = 20;
+
+/**
+ * Sample concentration in nM from Qubit concentration in ng/µL.
+ * Excel: B_i = (J_i * 1000000) / (400 * 660)
+ * (Mixing (Flu)!B3 and the same formula on the other two sheets).
+ */
+export function ngsMixConcNmFromQubit(qubitNgPerUl) {
+  if (qubitNgPerUl == null || !Number.isFinite(Number(qubitNgPerUl))) {
+    throw new Error("Qubit concentration is missing");
+  }
+  const j = Number(qubitNgPerUl);
+  if (j < 0) {
+    throw new Error("Qubit concentration must be non-negative");
+  }
+  return (j * 1e6) / (NGS_MIX_FRAGMENT_BP * NGS_MIX_G_PER_MOL_PER_BP);
+}
+
+/**
+ * Inverse of ngsMixConcNmFromQubit.
+ * Excel: J32 = H32 * (400 * 660) / 1000000
+ * (Mixing (Flu)!J32, Mixing (Macrophage)!J32, Mixing (All)!J32 and J33).
+ */
+export function ngsMixQubitFromConcNm(concNm) {
+  if (concNm == null || !Number.isFinite(Number(concNm))) {
+    throw new Error("Concentration (nM) is missing");
+  }
+  return (Number(concNm) * (NGS_MIX_FRAGMENT_BP * NGS_MIX_G_PER_MOL_PER_BP)) / 1e6;
+}
+
+/**
+ * Pool mixing volumes from the workbook.
+ *
+ * Per sample i (rows 3–30 in the sheets):
+ *   B_i = (J_i * 1000000) / (400 * 660)
+ *   C_i = $H$3 * $G$3 * F_i / $F$31 / B_i
+ *   D_i = B_i * C_i
+ * Totals:
+ *   C31 = SUM(C), F31 = SUM(F), H32 = SUM(D) / C31
+ *   J32 = H32 * (400 * 660) / 1000000
+ * Mixing (All) water / diluted row (optional if waterTargetUl is provided):
+ *   C33 = waterTargetUl - C31   (the sheet writes 20, not G3)
+ *   H33 = H32 * C31 / (C31 + C33)
+ *   J33 = H33 * (400 * 660) / 1000000
+ *
+ * Missing inputs are left blank; values are not invented. A negative
+ * water remainder is reported and is not clamped or rescaled.
+ *
+ * @param {{
+ *   volDesiredUl: number|null,
+ *   concDesiredNm: number|null,
+ *   waterTargetUl?: number|null,
+ *   samples: {label?: string, qubitNgPerUl?: number|null, readsDesiredM?: number|null}[]
+ * }} input
+ */
+export function ngsMix(input) {
+  const volDesiredUl = input && input.volDesiredUl;
+  const concDesiredNm = input && input.concDesiredNm;
+  const waterTargetUl = input && "waterTargetUl" in input ? input.waterTargetUl : null;
+  const rawSamples = input && Array.isArray(input.samples) ? input.samples : [];
+
+  const hasVolDesired = volDesiredUl != null && Number.isFinite(Number(volDesiredUl));
+  const hasConcDesired = concDesiredNm != null && Number.isFinite(Number(concDesiredNm));
+  if (hasVolDesired && Number(volDesiredUl) < 0) {
+    throw new Error("Vol desired must be non-negative");
+  }
+  if (hasConcDesired && Number(concDesiredNm) < 0) {
+    throw new Error("Conc. desired must be non-negative");
+  }
+  if (waterTargetUl != null && waterTargetUl !== "" && !Number.isFinite(Number(waterTargetUl))) {
+    throw new Error("Water-adjustment target volume must be a finite number");
+  }
+
+  const samples = rawSamples.map((row, i) => {
+    const label = (row && row.label != null && String(row.label).trim()) || `Sample ${i + 1}`;
+    const qubit = row && row.qubitNgPerUl != null && row.qubitNgPerUl !== "" ? Number(row.qubitNgPerUl) : null;
+    const reads = row && row.readsDesiredM != null && row.readsDesiredM !== "" ? Number(row.readsDesiredM) : null;
+    const missing = [];
+    let concNm = null;
+    let error = null;
+    if (qubit == null) missing.push("Qubit concentration (ng/µL)");
+    else if (!Number.isFinite(qubit)) error = "Qubit concentration must be a finite number";
+    else if (qubit < 0) error = "Qubit concentration must be non-negative";
+    else concNm = ngsMixConcNmFromQubit(qubit);
+
+    const readMissing = reads == null;
+    if (readMissing) missing.push("reads desired (M)");
+    else if (!Number.isFinite(reads)) error = error || "Reads desired must be a finite number";
+
+    return {
+      label,
+      qubitNgPerUl: qubit,
+      readsDesiredM: readMissing || !Number.isFinite(reads) ? null : reads,
+      concNm,
+      volUl: null,
+      mole: null,
+      missing,
+      error,
+    };
+  });
+
+  const knownReads = samples.filter((s) => s.readsDesiredM != null);
+  const totalReadsM = knownReads.length
+    ? knownReads.reduce((sum, s) => sum + s.readsDesiredM, 0)
+    : null;
+  const allReadsKnown =
+    samples.length > 0 && samples.every((s) => s.readsDesiredM != null && !s.error);
+
+  const canMix =
+    hasVolDesired &&
+    hasConcDesired &&
+    allReadsKnown &&
+    totalReadsM != null &&
+    totalReadsM !== 0;
+
+  if (samples.length > 0 && totalReadsM === 0 && allReadsKnown) {
+    for (const s of samples) {
+      if (!s.error) s.error = "Total reads (F31) is 0; volume C_i is not calculated";
+    }
+  }
+
+  for (const s of samples) {
+    if (!canMix || s.error) continue;
+    if (s.concNm == null) continue;
+    if (s.concNm === 0) {
+      s.error = "Sample concentration (nM) is 0; volume C_i is not calculated";
+      continue;
+    }
+    // C_i = $H$3 * $G$3 * F_i / $F$31 / B_i
+    s.volUl = (Number(concDesiredNm) * Number(volDesiredUl) * s.readsDesiredM) / totalReadsM / s.concNm;
+    s.mole = s.concNm * s.volUl;
+  }
+
+  const volumes = samples.map((s) => s.volUl);
+  const allVolKnown = samples.length > 0 && volumes.every((v) => v != null && Number.isFinite(v));
+  const totalVolUl = allVolKnown ? volumes.reduce((sum, v) => sum + v, 0) : null;
+  const moles = samples.map((s) => s.mole);
+  const allMoleKnown = samples.length > 0 && moles.every((m) => m != null && Number.isFinite(m));
+  const totalMole = allMoleKnown ? moles.reduce((sum, m) => sum + m, 0) : null;
+
+  let poolConcNm = null;
+  let poolConcNgPerUl = null;
+  if (totalVolUl != null && totalMole != null) {
+    if (totalVolUl === 0) {
+      // H32 = SUM(D)/C31 would be division by zero
+    } else {
+      poolConcNm = totalMole / totalVolUl;
+      poolConcNgPerUl = ngsMixQubitFromConcNm(poolConcNm);
+    }
+  }
+
+  let waterUl = null;
+  let waterOverflow = false;
+  let dilutedConcNm = null;
+  let dilutedConcNgPerUl = null;
+  const hasWaterTarget = waterTargetUl != null && waterTargetUl !== "" && Number.isFinite(Number(waterTargetUl));
+  if (hasWaterTarget && totalVolUl != null) {
+    const target = Number(waterTargetUl);
+    waterUl = target - totalVolUl; // Mixing (All)!C33 = 20-C31
+    waterOverflow = waterUl < 0;
+    const denom = totalVolUl + waterUl; // equals target
+    if (poolConcNm != null && denom !== 0) {
+      dilutedConcNm = (poolConcNm * totalVolUl) / denom;
+      dilutedConcNgPerUl = ngsMixQubitFromConcNm(dilutedConcNm);
+    }
+  }
+
+  return {
+    volDesiredUl: hasVolDesired ? Number(volDesiredUl) : null,
+    concDesiredNm: hasConcDesired ? Number(concDesiredNm) : null,
+    waterTargetUl: hasWaterTarget ? Number(waterTargetUl) : null,
+    fragmentBp: NGS_MIX_FRAGMENT_BP,
+    gPerMolPerBp: NGS_MIX_G_PER_MOL_PER_BP,
+    samples,
+    totalReadsM,
+    totalVolUl,
+    totalMole,
+    poolConcNm,
+    poolConcNgPerUl,
+    waterUl,
+    waterOverflow,
+    dilutedConcNm,
+    dilutedConcNgPerUl,
+  };
+}
+
 /** Normalise a DNA sequence: strip whitespace, uppercase. */
 export function normalizeSequence(raw) {
   if (typeof raw !== "string") {
