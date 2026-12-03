@@ -471,6 +471,173 @@ export function convertFromBase(value, unit, table) {
   return value / factor(table, unit, "unit");
 }
 
+/**
+ * Stock volume from C1 V1 = C2 V2, for one component of a preparation.
+ *
+ * V_stock = (C2 × V_final) / C1
+ *
+ * The two concentrations must use the same unit, or both be molar units
+ * listed in CONC_TO_MOL_PER_L (M, mM, µM, nM, pM), which are converted
+ * before the division. Volume is converted via VOLUME_TO_L.
+ * This does not compute a per-component diluent; water for a multi-component
+ * recipe is handled by reagentPreparation.
+ *
+ * @param {{stockConc: {value: number, unit: string}, finalConc: {value: number, unit: string}, finalVolume: {value: number, unit: string}}} args
+ */
+export function stockVolume({ stockConc, finalConc, finalVolume }) {
+  if (!stockConc || stockConc.value == null) throw new Error("Stock concentration C1 is missing");
+  if (!finalConc || finalConc.value == null) throw new Error("Final concentration C2 is missing");
+  if (!finalVolume || finalVolume.value == null) throw new Error("Final volume is missing");
+  assertPositive("stock concentration C1", stockConc.value);
+  assertPositive("final concentration C2", finalConc.value);
+  assertPositive("final volume", finalVolume.value);
+
+  const v2L = finalVolume.value * factor(VOLUME_TO_L, finalVolume.unit, "volume");
+  let c1;
+  let c2;
+  if (stockConc.unit === finalConc.unit) {
+    c1 = stockConc.value;
+    c2 = finalConc.value;
+  } else if (stockConc.unit in CONC_TO_MOL_PER_L && finalConc.unit in CONC_TO_MOL_PER_L) {
+    c1 = stockConc.value * CONC_TO_MOL_PER_L[stockConc.unit];
+    c2 = finalConc.value * CONC_TO_MOL_PER_L[finalConc.unit];
+  } else {
+    throw new Error("Stock and final concentrations must use the same unit, or both be molar units (M, mM, µM, nM, pM)");
+  }
+  if (c2 > c1) {
+    throw new Error("Final concentration is higher than stock concentration; this is a concentration, not a dilution");
+  }
+  const volumeL = (c2 * v2L) / c1;
+  return { volumeL, v2L, c1, c2 };
+}
+
+/**
+ * Solid mass from formula weight: mass = c × V × MW.
+ * Wraps molaritySolve so the reagents page and tests share that arithmetic.
+ *
+ * @param {{finalConc: {value: number, unit: string}, volume: {value: number, unit: string}, mw: {value: number, unit: string}}} args
+ */
+export function solidMass({ finalConc, volume, mw }) {
+  if (!finalConc || finalConc.value == null) throw new Error("Final concentration is missing");
+  if (!volume || volume.value == null) throw new Error("Volume is missing");
+  if (!mw || mw.value == null) throw new Error("Formula weight (MW) is missing");
+  return molaritySolve({
+    molarity: finalConc,
+    volume,
+    mw,
+  });
+}
+
+/**
+ * Multi-component preparation for a shared final volume.
+ *
+ * Each component is one of two labeled modes, not mixed:
+ *   - solid: mass = c × V × MW (via solidMass / molaritySolve)
+ *   - stock: V_stock = (C2 × V_final) / C1 (via stockVolume)
+ *
+ * Water / diluent: V_water = V_final − Σ V_stock.
+ * Solid components contribute mass only, not a liquid volume.
+ * If V_water is negative it is returned and flagged, not clamped.
+ * A missing parameter leaves that component's mass or volume unset;
+ * water is unset if any stock volume is unknown. Values are not invented.
+ *
+ * @param {object} args
+ * @param {string} [args.name]
+ * @param {{value: number, unit: string}} args.finalVolume
+ * @param {Array<object>} args.components
+ */
+export function reagentPreparation({ name = "", finalVolume, components }) {
+  if (!finalVolume || finalVolume.value == null) {
+    throw new Error("Final volume is missing");
+  }
+  assertPositive("final volume", finalVolume.value);
+  if (!Array.isArray(components) || components.length < 1) {
+    throw new Error("Provide at least one component");
+  }
+
+  const finalVolumeL = finalVolume.value * factor(VOLUME_TO_L, finalVolume.unit, "volume");
+  const prepName = name != null ? String(name).trim() : "";
+
+  const rows = components.map((comp, i) => {
+    const labelRaw = comp.label != null ? String(comp.label).trim() : "";
+    const label = labelRaw || `Component ${i + 1}`;
+    const mode = comp.mode;
+    const base = { index: i + 1, label, mode, missing: [], error: null, massG: null, moles: null, volumeL: null };
+
+    if (mode !== "solid" && mode !== "stock") {
+      return { ...base, missing: ["mode"], error: "Each component must be mode \"solid\" or \"stock\"" };
+    }
+
+    if (mode === "solid") {
+      const need = [];
+      if (!comp.finalConc || comp.finalConc.value == null) need.push("final concentration");
+      if (!comp.mw || comp.mw.value == null) need.push("formula weight (MW)");
+      if (need.length) return { ...base, missing: need };
+      try {
+        const solved = solidMass({
+          finalConc: comp.finalConc,
+          volume: finalVolume,
+          mw: comp.mw,
+        });
+        return {
+          ...base,
+          finalConc: comp.finalConc,
+          mw: comp.mw,
+          massG: solved.massG,
+          moles: solved.moles,
+          mwGPerMol: solved.mwGPerMol,
+          molarityMolPerL: solved.molarityMolPerL,
+        };
+      } catch (err) {
+        return { ...base, finalConc: comp.finalConc, mw: comp.mw, error: err.message };
+      }
+    }
+
+    const need = [];
+    if (!comp.stockConc || comp.stockConc.value == null) need.push("stock concentration (C1)");
+    if (!comp.finalConc || comp.finalConc.value == null) need.push("final concentration (C2)");
+    if (need.length) return { ...base, missing: need, stockConc: comp.stockConc, finalConc: comp.finalConc };
+    try {
+      const solved = stockVolume({
+        stockConc: comp.stockConc,
+        finalConc: comp.finalConc,
+        finalVolume,
+      });
+      return {
+        ...base,
+        stockConc: comp.stockConc,
+        finalConc: comp.finalConc,
+        volumeL: solved.volumeL,
+      };
+    } catch (err) {
+      return { ...base, stockConc: comp.stockConc, finalConc: comp.finalConc, error: err.message };
+    }
+  });
+
+  const stockRows = rows.filter((row) => row.mode === "stock");
+  const stocksKnown = stockRows.every((row) => row.volumeL != null);
+  let totalStockVolumeL = null;
+  let waterL = null;
+  if (stocksKnown) {
+    totalStockVolumeL = stockRows.reduce((s, row) => s + row.volumeL, 0);
+    waterL = finalVolumeL - totalStockVolumeL;
+  }
+
+  const complete =
+    rows.every((row) => row.missing.length === 0 && row.error == null) && stocksKnown;
+
+  return {
+    name: prepName,
+    finalVolume,
+    finalVolumeL,
+    components: rows,
+    totalStockVolumeL,
+    waterL,
+    waterOverflow: waterL != null && waterL < 0,
+    complete,
+  };
+}
+
 /** Normalise a DNA sequence: strip whitespace, uppercase. */
 export function normalizeSequence(raw) {
   if (typeof raw !== "string") {

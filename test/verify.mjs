@@ -22,6 +22,9 @@ import {
   volumeUlFromMassNg,
   dilution,
   molaritySolve,
+  solidMass,
+  stockVolume,
+  reagentPreparation,
   tmWallace,
   tmSantaLucia1998,
 } from "../js/calc.js";
@@ -1211,6 +1214,311 @@ expectThrow(
     1e-12
   );
 }
+
+// ---------------------------------------------------------------------------
+// Reagent preparation (solid mass and stock volume)
+// ---------------------------------------------------------------------------
+{
+  const r = solidMass({
+    finalConc: { value: 1, unit: "M" },
+    volume: { value: 1, unit: "L" },
+    mw: { value: 58.44, unit: "g/mol" },
+  });
+  check(
+    "Solid: 1 M, MW 58.44 g/mol, 1 L → 58.44 g",
+    "mass = c × V × MW = 1 mol·L⁻¹ × 1 L × 58.44 g·mol⁻¹ = 58.44 g. Same identity as the molarity calculator (58.44 g, MW 58.44, 1 L → 1 M inverted).",
+    58.44,
+    r.massG,
+    1e-12
+  );
+  const viaMolarity = molaritySolve({
+    mw: { value: 58.44, unit: "g/mol" },
+    volume: { value: 1, unit: "L" },
+    molarity: { value: 1, unit: "M" },
+  });
+  check(
+    "Solid mass matches molaritySolve for the same inputs",
+    "reagent solidMass is a wrapper around the existing molarity arithmetic",
+    viaMolarity.massG,
+    r.massG,
+    0
+  );
+}
+
+{
+  const r = solidMass({
+    finalConc: { value: 0.2, unit: "mM" },
+    volume: { value: 1, unit: "mL" },
+    mw: { value: 50, unit: "kDa" },
+  });
+  check(
+    "Solid: 0.2 mM of 50 kDa in 1 mL → 10 mg",
+    "Inverse of the existing molarity test (10 mg of 50 kDa in 1 mL → 0.2 mM): 0.0002 mol·L⁻¹ × 0.001 L × 50000 g·mol⁻¹ = 0.010 g",
+    0.01,
+    r.massG,
+    1e-15
+  );
+}
+
+{
+  const prep = reagentPreparation({
+    name: "1 M NaCl",
+    finalVolume: { value: 1, unit: "L" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 1, unit: "M" },
+        mw: { value: 58.44, unit: "g/mol" },
+      },
+    ],
+  });
+  check(
+    "Preparation, one solid: 1 M NaCl (MW 58.44) in 1 L",
+    "Derived from mass = c × V × MW; no stock volumes, so V_water = V_final = 1 L",
+    58.44,
+    prep.components[0].massG,
+    1e-12
+  );
+  check(
+    "Preparation, solids only: water equals the final volume",
+    "V_water = V_final − Σ V_stock, and there are no stock components, so water = 1 L",
+    1,
+    prep.waterL,
+    1e-12
+  );
+}
+
+{
+  const r = stockVolume({
+    stockConc: { value: 10, unit: "mM" },
+    finalConc: { value: 1, unit: "mM" },
+    finalVolume: { value: 100, unit: "uL" },
+  });
+  check(
+    "Stock: 10 mM → 1 mM in 100 µL → 10 µL",
+    "C1V1 = C2V2: V1 = (1 mM × 100 µL) / 10 mM = 10 µL, same as the dilution calculator example",
+    10e-6,
+    r.volumeL,
+    1e-18
+  );
+}
+
+{
+  const prep = reagentPreparation({
+    finalVolume: { value: 100, unit: "uL" },
+    components: [
+      {
+        label: "stock A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 1, unit: "mM" },
+      },
+    ],
+  });
+  check(
+    "Preparation, one stock: volume is 10 µL",
+    "Same 10 mM → 1 mM in 100 µL case, via reagentPreparation",
+    10e-6,
+    prep.components[0].volumeL,
+    1e-18
+  );
+  check(
+    "Preparation, one stock: water = 100 − 10 = 90 µL",
+    "V_water = V_final − Σ V_stock = 100 µL − 10 µL = 90 µL",
+    90e-6,
+    prep.waterL,
+    1e-18
+  );
+}
+
+{
+  // Multi-component, mixed solid + two stocks, including M vs mM conversion.
+  // Final 100 mL.
+  // Solid NaCl 50 mM, MW 58.44: 0.05 mol·L⁻¹ × 0.1 L × 58.44 = 0.2922 g
+  // Stock A: 10 mM → 1 mM → 10 mL
+  // Stock B: 5 M → 150 mM → 3 mL
+  // Water = 100 − 10 − 3 = 87 mL
+  const prep = reagentPreparation({
+    name: "worked mixed prep",
+    finalVolume: { value: 100, unit: "mL" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 50, unit: "mM" },
+        mw: { value: 58.44, unit: "g/mol" },
+      },
+      {
+        label: "A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 1, unit: "mM" },
+      },
+      {
+        label: "B",
+        mode: "stock",
+        stockConc: { value: 5, unit: "M" },
+        finalConc: { value: 150, unit: "mM" },
+      },
+    ],
+  });
+  check(
+    "Multi-component: solid NaCl mass in 100 mL at 50 mM",
+    "Derived: 0.05 mol·L⁻¹ × 0.100 L × 58.44 g·mol⁻¹ = 0.2922 g. This is arithmetic only, not a named buffer recipe.",
+    0.2922,
+    prep.components[0].massG,
+    1e-12
+  );
+  check(
+    "Multi-component: stock A 10 mM → 1 mM in 100 mL",
+    "Derived: V = (1/10) × 100 mL = 10 mL",
+    0.01,
+    prep.components[1].volumeL,
+    1e-15
+  );
+  check(
+    "Multi-component: stock B 5 M → 150 mM in 100 mL",
+    "Derived with explicit molar unit conversion: (0.150 mol·L⁻¹ × 0.100 L) / 5 mol·L⁻¹ = 0.003 L = 3 mL",
+    0.003,
+    prep.components[2].volumeL,
+    1e-15
+  );
+  check(
+    "Multi-component: water = V_final − Σ V_stock",
+    "Derived: 100 mL − (10 mL + 3 mL) = 87 mL. The solid does not contribute a liquid volume.",
+    0.087,
+    prep.waterL,
+    1e-15
+  );
+  check(
+    "Multi-component: water plus stock volumes equals the final volume",
+    "Derived: 10 + 3 + 87 = 100 mL",
+    0.1,
+    prep.waterL + prep.totalStockVolumeL,
+    1e-15
+  );
+  check(
+    "Multi-component: remainder is not flagged as overflow",
+    "87 mL is positive",
+    0,
+    prep.waterOverflow ? 1 : 0,
+    0
+  );
+}
+
+{
+  // Negative remainder, not clamped: 10 mM → 8 mM and 10 mM → 5 mM in 100 µL
+  // 80 µL + 50 µL = 130 µL; water = 100 − 130 = −30 µL
+  const prep = reagentPreparation({
+    finalVolume: { value: 100, unit: "uL" },
+    components: [
+      {
+        label: "A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 8, unit: "mM" },
+      },
+      {
+        label: "B",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 5, unit: "mM" },
+      },
+    ],
+  });
+  check(
+    "Negative remainder: water is −30 µL and is not clamped",
+    "Derived: V_stock = 80 µL + 50 µL = 130 µL; V_water = 100 − 130 = −30 µL. Flagged, not rescaled.",
+    -30e-6,
+    prep.waterL,
+    1e-18
+  );
+  check(
+    "Negative remainder is flagged as overflow",
+    "waterOverflow is true; the two stock volumes remain 80 µL and 50 µL",
+    1,
+    prep.waterOverflow &&
+      Math.abs(prep.components[0].volumeL - 80e-6) < 1e-18 &&
+      Math.abs(prep.components[1].volumeL - 50e-6) < 1e-18
+      ? 1
+      : 0,
+    0
+  );
+}
+
+{
+  const prep = reagentPreparation({
+    finalVolume: { value: 100, unit: "mL" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 1, unit: "M" },
+        // MW omitted
+      },
+    ],
+  });
+  check(
+    "Missing formula weight: solid mass is not invented",
+    "MW was not supplied, so massG is null and the missing list names formula weight",
+    0,
+    prep.components[0].massG == null &&
+      prep.components[0].missing.some((m) => m.includes("formula weight"))
+      ? 0
+      : 1,
+    0
+  );
+}
+
+{
+  const prep = reagentPreparation({
+    finalVolume: { value: 100, unit: "uL" },
+    components: [
+      {
+        label: "A",
+        mode: "stock",
+        stockConc: { value: 10, unit: "mM" },
+        finalConc: { value: 1, unit: "mM" },
+      },
+      {
+        label: "B",
+        mode: "stock",
+        finalConc: { value: 1, unit: "mM" },
+        // C1 omitted
+      },
+    ],
+  });
+  check(
+    "Missing stock concentration: that volume is not invented",
+    "Component B has no C1, so its volumeL is null",
+    0,
+    prep.components[1].volumeL == null &&
+      prep.components[1].missing.some((m) => m.includes("stock concentration"))
+      ? 0
+      : 1,
+    0
+  );
+  check(
+    "Missing stock concentration: water is not invented",
+    "V_water is null until every stock volume is known, even though A is 10 µL",
+    0,
+    prep.waterL == null && Math.abs(prep.components[0].volumeL - 10e-6) < 1e-18 ? 0 : 1,
+    0
+  );
+}
+
+expectThrow(
+  "Stock volume rejects C2 > C1",
+  "C1V1 = C2V2 is a dilution identity; concentrating is out of scope",
+  () =>
+    stockVolume({
+      stockConc: { value: 1, unit: "mM" },
+      finalConc: { value: 2, unit: "mM" },
+      finalVolume: { value: 10, unit: "mL" },
+    }),
+  "concentration, not a dilution"
+);
 
 // ---------------------------------------------------------------------------
 // Summary

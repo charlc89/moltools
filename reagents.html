@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reagents — moltools</title>
+  <meta name="description" content="Component amounts for a preparation: solid mass from formula weight, or stock volume from C1V1 = C2V2.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Calculators">
+      <a href="ligation.html">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html">Molarity</a>
+      <a href="dsdna.html">dsDNA</a>
+      <a href="tm.html">Tm</a>
+      <a href="reagents.html" aria-current="page">Reagents</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Reagents</h1>
+    <p class="lead">Component amounts for a preparation with a shared final volume. Two calculation modes are labeled and are not mixed. Recipes, when compositions are supplied, are listed below the calculator.</p>
+
+    <div class="formula">
+      Solid / from formula weight: mass = c × V × MW<br>
+      From a stock solution: V<sub>stock</sub> = (C<sub>2</sub> × V<sub>final</sub>) / C<sub>1</sub><br>
+      Water / diluent: V<sub>water</sub> = V<sub>final</sub> − Σ V<sub>stock</sub>
+    </div>
+    <p class="note">Solid components contribute a mass only; they are not assigned a liquid volume. Water is the remainder after every stock (liquid) volume. If that remainder is negative it is shown, not rescaled. A missing input is left blank; it is not invented.</p>
+
+    <form id="form" class="panel grid" novalidate>
+      <div class="grid grid-2">
+        <label>Preparation name <span class="hint">(optional)</span>
+          <input type="text" id="prep-name" name="prep-name" maxlength="120" autocomplete="off" placeholder="e.g. a working name">
+        </label>
+        <label>Final volume
+          <span class="field-row">
+            <input type="number" id="final-volume" name="final-volume" inputmode="decimal" min="0" step="any" value="100" required>
+            <select id="final-volume-unit" class="unit" aria-label="Final volume unit">
+              <option value="L">L</option>
+              <option value="mL" selected>mL</option>
+              <option value="uL">µL</option>
+              <option value="nL">nL</option>
+            </select>
+          </span>
+        </label>
+      </div>
+
+      <div class="insert-section">
+        <h2 class="panel-title">Components</h2>
+        <p class="hint">Add a row for each reagent. Choose one mode per component.</p>
+        <div id="components" class="insert-list"></div>
+        <div class="btn-row">
+          <button type="button" id="add-component" class="secondary">Add component</button>
+        </div>
+      </div>
+    </form>
+
+    <template id="component-template">
+      <fieldset class="insert-card" data-component>
+        <legend class="insert-legend">Component</legend>
+        <div class="insert-head">
+          <label>Label
+            <input type="text" data-field="label" maxlength="80" autocomplete="off">
+          </label>
+          <button type="button" class="secondary remove-component">Remove</button>
+        </div>
+        <fieldset class="ratio-fieldset">
+          <legend>Calculation mode</legend>
+          <div class="radios" data-mode-group>
+            <label><input type="radio" value="solid" checked> Solid / from formula weight</label>
+            <label><input type="radio" value="stock"> From a stock solution</label>
+          </div>
+        </fieldset>
+        <div data-solid-fields class="grid grid-2">
+          <label>Final concentration
+            <span class="field-row">
+              <input type="number" data-field="solid-conc" inputmode="decimal" min="0" step="any">
+              <select data-field="solid-conc-unit" class="unit" aria-label="Final concentration unit">
+                <option value="M">M</option>
+                <option value="mM" selected>mM</option>
+                <option value="uM">µM</option>
+                <option value="nM">nM</option>
+                <option value="pM">pM</option>
+              </select>
+            </span>
+          </label>
+          <label>Formula weight (MW)
+            <span class="field-row">
+              <input type="number" data-field="mw" inputmode="decimal" min="0" step="any">
+              <select data-field="mw-unit" class="unit" aria-label="MW unit">
+                <option value="g/mol" selected>g/mol</option>
+                <option value="Da">Da</option>
+                <option value="kDa">kDa</option>
+              </select>
+            </span>
+            <span class="hint">Da is treated as g/mol.</span>
+          </label>
+        </div>
+        <div data-stock-fields class="grid grid-2" hidden>
+          <label>Stock concentration C<sub>1</sub>
+            <span class="field-row">
+              <input type="number" data-field="stock-conc" inputmode="decimal" min="0" step="any">
+              <select data-field="stock-conc-unit" class="unit" aria-label="Stock concentration unit">
+                <option value="M">M</option>
+                <option value="mM" selected>mM</option>
+                <option value="uM">µM</option>
+                <option value="nM">nM</option>
+                <option value="X">×</option>
+              </select>
+            </span>
+          </label>
+          <label>Final concentration C<sub>2</sub>
+            <span class="field-row">
+              <input type="number" data-field="final-conc" inputmode="decimal" min="0" step="any">
+              <select data-field="final-conc-unit" class="unit" aria-label="Final concentration unit">
+                <option value="M">M</option>
+                <option value="mM" selected>mM</option>
+                <option value="uM">µM</option>
+                <option value="nM">nM</option>
+                <option value="X">×</option>
+              </select>
+            </span>
+          </label>
+          <p class="hint" style="grid-column: 1 / -1">C<sub>1</sub> and C<sub>2</sub> must use the same unit, or both be molar units (M, mM, µM, nM). × is only valid when both sides are ×.</p>
+        </div>
+      </fieldset>
+    </template>
+
+    <div id="error" class="warn" hidden></div>
+    <div id="results" class="results" hidden></div>
+
+    <section id="recipes" class="recipes-section">
+      <h2>Recipes</h2>
+      <p>Named preparations will be listed here when their compositions, concentrations, notes, and cited sources are supplied. None have been supplied yet.</p>
+      <p class="hint">This section is empty on purpose. It is not a protocol list, and no buffer, commercial formulation, or enzyme recipe has been filled in.</p>
+      <div class="recipe-list" data-recipes="empty">
+        <p class="empty-recipes">No recipes yet.</p>
+        <!--
+          Later recipes, one article each, without changing this layout:
+          <article class="recipe" id="recipe-slug">
+            <h3>Recipe name</h3>
+            <p class="recipe-source">Source: citation or supplier, as supplied.</p>
+            <table class="recipe-components">
+              <thead><tr><th>Component</th><th>Amount or concentration</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p class="recipe-notes"></p>
+          </article>
+        -->
+      </div>
+    </section>
+
+    <section class="source">
+      <h2>Sources</h2>
+      <ul>
+        <li>Solid / from formula weight uses the same molarity identity as the <a href="molarity.html">molarity calculator</a>: mass (g) = c (mol·L<sup>−1</sup>) × V (L) × MW (g·mol<sup>−1</sup>), with explicit unit conversions (mM, µM, mL, µL, mg, kDa; Da is treated as g/mol).</li>
+        <li>From a stock solution uses C<sub>1</sub>V<sub>1</sub> = C<sub>2</sub>V<sub>2</sub>, as on the <a href="dilution.html">dilution calculator</a>: V<sub>stock</sub> = (C<sub>2</sub> × V<sub>final</sub>) / C<sub>1</sub>. The two concentrations must share a unit, or both be molar units that can be converted (M, mM, µM, nM, pM).</li>
+        <li>Water / diluent is the remainder V<sub>final</sub> − Σ V<sub>stock</sub>. Solid masses are not converted into a volume. A negative remainder is reported and is not clamped.</li>
+      </ul>
+    </section>
+  </main>
+  <footer>
+    <p>Calculators only — no wet-lab protocols. Formula sources are listed on each page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/reagents-page.js"></script>
+</body>
+</html>

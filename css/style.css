@@ -578,6 +578,35 @@ table.stacks th {
   color: var(--warn-ink);
 }
 
+
+.recipes-section {
+  margin: 2rem 0 1rem;
+}
+
+.recipe-list[data-recipes="empty"] {
+  background: var(--bg-raised);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.empty-recipes {
+  margin: 0;
+  color: var(--muted);
+}
+
+.recipe {
+  margin: 1rem 0 1.5rem;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.recipe-source,
+.recipe-notes {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
