@@ -530,6 +530,54 @@ table.stacks th {
   }
 }
 
+
+.mix-section {
+  margin: 1rem 0;
+}
+
+.mix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  margin: 0.6rem 0;
+}
+
+.mix-table th,
+.mix-table td {
+  text-align: left;
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.mix-table th {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.mix-table td:last-child,
+.mix-table th:last-child {
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.mix-table tfoot td {
+  font-weight: 700;
+  border-bottom: 0;
+  border-top: 2px solid var(--ink);
+}
+
+.mix-table .missing {
+  font-family: var(--font);
+  font-weight: 400;
+  color: var(--warn-ink);
+  text-align: right;
+}
+
+.mix-table .overflow {
+  color: var(--warn-ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

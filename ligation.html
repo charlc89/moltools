@@ -22,7 +22,7 @@
   </header>
   <main id="content">
     <h1>Ligation calculator</h1>
-    <p class="lead">One vector and one or more insert fragments. DNA amounts and volumes only. Enzyme units, buffer, water, and incubation are left to you.</p>
+    <p class="lead">One vector and one or more insert fragments, plus a 5 µL mix table. Incubation times and other protocol steps are left to you.</p>
 
     <div class="formula">
       insert mass<sub>i</sub> (ng) = vector mass (ng) × (insert bp<sub>i</sub> / vector bp) × ratio<sub>i</sub><br>
@@ -70,13 +70,18 @@
         </div>
       </div>
 
-      <label>Optional ligation volume <span class="hint">(to report leftover volume after DNA, and to compare total DNA concentration with NEB’s 1–10 ng/µL guidance; not used to invent a recipe)</span>
-        <span class="field-row">
-          <input type="number" id="rxn-vol" name="rxn-vol" inputmode="decimal" min="0" step="any" placeholder="e.g. 20">
-          <span class="unit" style="flex:0 0 auto;align-self:center">µL</span>
-        </span>
-      </label>
     </form>
+
+    <section id="ligation-mix" class="panel mix-section">
+      <h2>Ligation reaction (5 µL)</h2>
+      <p>A 5 µL mix. Vector and insert volumes come from the masses and concentrations above. 10X T4 ligase buffer (0.5 µL) and T4 ligase (0.25 µL) are fixed for this mix. Water is the remainder. No other enzyme units or incubation steps are specified here.</p>
+      <div class="formula">
+        V<sub>water</sub> = 5 − V<sub>vector</sub> − Σ V<sub>insert</sub> − 0.5 − 0.25<br>
+        = 4.25 − V<sub>DNA</sub>
+      </div>
+      <p class="hint">0.5 µL of 10X T4 ligase buffer in 5 µL is a 1X final concentration (0.5 / 5 = 0.1).</p>
+      <div id="mix-output"></div>
+    </section>
 
     <template id="insert-template">
       <fieldset class="insert-card" data-insert>
@@ -130,6 +135,7 @@
         <li>New England Biolabs, <a href="https://www.neb.com/en/tools-and-resources/usage-guidelines/nucleic-acid-data">Nucleic Acid Data</a>: “MW of a double-stranded DNA molecule = (# of base pairs) × (650 daltons/base pair).” See the dsDNA page for the 650 vs 617.96 vs 660 note.</li>
         <li>NEBioCalculator ligation module (tutorial): starting suggestion of a 1:3 vector:insert ratio, increased when the insert is much shorter than the vector.</li>
         <li>Multiple inserts: the published formula above is applied independently to each insert against the same vector mass and length. Totals are sums of those results. This is DNA arithmetic only. For cloning more than one insert, NEB recommends NEBuilder HiFi or a similar assembly method rather than a standard two-fragment ligation; this page does not provide an assembly protocol.</li>
+        <li>The 5 µL mix uses 0.5 µL of 10X T4 ligase buffer and 0.25 µL of T4 ligase, as supplied for this calculator, with water as the remainder so the total is 5 µL. Those two fixed volumes are not taken from the NEB 20 µL protocol table. This section is a volume table, not a full ligation protocol.</li>
       </ul>
     </section>
 

@@ -28,12 +28,13 @@ For each insert *i*, independently:
 insert mass_i (ng) = vector mass (ng) × (insert bp_i / vector bp) × (insert:vector molar ratio_i).  
 Moles_i = mass_i (g) / (bp_i × 650 g·mol⁻¹·bp⁻¹).  
 Volume_i (µL) = mass_i (ng) / concentration_i (ng/µL).  
-Totals are sums of those per-insert results. Leftover volume, if a ligation volume and all DNA concentrations are entered, is the ligation volume minus the sum of vector and insert volumes.
+Totals are sums of those per-insert results.
+The ligation reaction section is a fixed 5 µL mix: vector and each insert at their calculated volumes, 0.5 µL of 10X T4 ligase buffer, 0.25 µL of T4 ligase, and water as the remainder, V_water = 4.25 − V_DNA. If water is negative, that value is shown and is not clamped. A missing DNA stock concentration leaves that volume blank; it is not invented. The 0.5 µL of 10X buffer in 5 µL is a 1X final concentration (0.5/5).
 
 - New England Biolabs, [Ligation Protocol with T4 DNA Ligase (NEB #M0202)](https://www.neb.com/en/protocols/dna-ligation-with-t4-dna-ligase-m0202). Example: 50 ng of a 4 kb vector with a 1 kb insert at 1:3 vector:insert → 37.5 ng insert. Guidance (not a hidden default): about 20–30 fmol of vector, insert:vector ratios 1:1 to 1:10 for single insertions, combined DNA 1–10 ng/µL.
 - New England Biolabs, [How to calculate the molarity of ends?](https://www.neb.com/en/faqs/how-to-calculate-the-molarity-of-ends). Example: 50 ng of a 5 kb vector, 1 kb insert, 3:1 → 30 ng insert.
 
-The calculator reports DNA masses, moles, and volumes only. It does not invent enzyme or buffer volumes. Multiple inserts use the same published two-partner formula once per fragment; this is not an assembly protocol.
+Multiple inserts use the same published two-partner formula once per fragment; this is not an assembly protocol. The 0.5 µL buffer and 0.25 µL ligase volumes in the 5 µL mix were supplied for this calculator and are not taken from the NEB 20 µL protocol table. Incubation times and other protocol steps are not specified.
 
 **Dilution.**  
 C₁V₁ = C₂V₂; V₁ = (C₂ × V₂) / C₁; V_diluent = V₂ − V₁. Standard conservation of solute. C₁ and C₂ must share a unit, as must the volumes.

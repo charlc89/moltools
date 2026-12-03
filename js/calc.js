@@ -257,6 +257,77 @@ export function ligationReaction({
   };
 }
 
+/** User-supplied 5 µL ligation mix: total and fixed buffer/ligase volumes (µL). */
+export const LIGATION_MIX_TOTAL_UL = 5;
+export const LIGATION_MIX_BUFFER_UL = 0.5;
+export const LIGATION_MIX_LIGASE_UL = 0.25;
+export const LIGATION_MIX_FIXED_UL =
+  LIGATION_MIX_BUFFER_UL + LIGATION_MIX_LIGASE_UL; // 0.75
+
+/**
+ * Build the 5 µL ligation mix from already-calculated DNA volumes.
+ *
+ *   V_water = 5 − V_vector − Σ V_insert − 0.5 − 0.25
+ *           = 4.25 − V_DNA
+ *
+ * 10X T4 ligase buffer is 0.5 µL and T4 ligase is 0.25 µL, as supplied for
+ * this 5 µL mix (0.5/5 = 1X final buffer). Water is the remainder and is
+ * not clamped if it is negative. A missing DNA volume is left blank; it is
+ * not invented.
+ *
+ * @param {object} args
+ * @param {number|null} [args.vectorUl]
+ * @param {Array<{label?: string, volumeUl?: number|null}>} args.inserts
+ */
+export function ligationMix5uL({ vectorUl = null, inserts = [] }) {
+  if (!Array.isArray(inserts)) {
+    throw new Error("inserts must be an array");
+  }
+  if (vectorUl != null) assertNonNegative("vector volume", vectorUl);
+
+  const insertLines = inserts.map((ins, i) => {
+    const labelRaw = ins.label != null ? String(ins.label).trim() : "";
+    const label = labelRaw || `Insert ${i + 1}`;
+    let volumeUl = ins.volumeUl != null ? ins.volumeUl : null;
+    if (volumeUl != null) assertNonNegative(`${label} volume`, volumeUl);
+    return { index: i + 1, label, volumeUl };
+  });
+
+  const vectorKnown = vectorUl != null;
+  const insertsKnown = insertLines.every((row) => row.volumeUl != null);
+  const complete = vectorKnown && insertsKnown;
+
+  let totalInsertUl = null;
+  let totalDnaUl = null;
+  let waterUl = null;
+  let sumUl = null;
+  if (insertsKnown) {
+    totalInsertUl = insertLines.reduce((s, row) => s + row.volumeUl, 0);
+  }
+  if (complete) {
+    totalDnaUl = vectorUl + totalInsertUl;
+    waterUl = LIGATION_MIX_TOTAL_UL - totalDnaUl - LIGATION_MIX_FIXED_UL;
+    sumUl = vectorUl + totalInsertUl + LIGATION_MIX_BUFFER_UL + LIGATION_MIX_LIGASE_UL + waterUl;
+  }
+
+  return {
+    totalUl: LIGATION_MIX_TOTAL_UL,
+    bufferUl: LIGATION_MIX_BUFFER_UL,
+    ligaseUl: LIGATION_MIX_LIGASE_UL,
+    fixedUl: LIGATION_MIX_FIXED_UL,
+    vectorUl: vectorKnown ? vectorUl : null,
+    inserts: insertLines,
+    totalInsertUl,
+    totalDnaUl,
+    waterUl,
+    waterOverflow: waterUl != null && waterUl < 0,
+    complete,
+    sumUl,
+    missingVector: !vectorKnown,
+    missingInserts: insertLines.filter((row) => row.volumeUl == null).map((row) => row.label),
+  };
+}
+
 /**
  * Dilution: C1 V1 = C2 V2.
  * Concentrations must be in the same unit; volumes in the same unit.

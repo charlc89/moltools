@@ -15,6 +15,10 @@ import {
   linearDsdnaEndMolarity,
   ligationInsertMass,
   ligationReaction,
+  ligationMix5uL,
+  LIGATION_MIX_TOTAL_UL,
+  LIGATION_MIX_BUFFER_UL,
+  LIGATION_MIX_LIGASE_UL,
   volumeUlFromMassNg,
   dilution,
   molaritySolve,
@@ -578,6 +582,270 @@ expectThrow(
     -6.75,
     r.leftoverUl,
     1e-12
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5 µL ligation mix (user-supplied buffer 0.5 µL and ligase 0.25 µL)
+// ---------------------------------------------------------------------------
+check(
+  "5 µL mix constants: total 5, buffer 0.5, ligase 0.25",
+  "User-supplied volumes for this 5 µL mix, not taken from the NEB 20 µL protocol table",
+  5,
+  LIGATION_MIX_TOTAL_UL,
+  0
+);
+check(
+  "5 µL mix buffer volume is 0.5 µL",
+  "User-supplied 10X T4 ligase buffer volume for the 5 µL mix (0.5/5 = 1X final)",
+  0.5,
+  LIGATION_MIX_BUFFER_UL,
+  0
+);
+check(
+  "5 µL mix ligase volume is 0.25 µL",
+  "User-supplied T4 ligase volume for the 5 µL mix",
+  0.25,
+  LIGATION_MIX_LIGASE_UL,
+  0
+);
+
+{
+  // Vector 50 ng at 50 ng/µL = 1 µL; one insert 37.5 ng at 25 ng/µL = 1.5 µL.
+  // V_DNA = 2.5 µL; V_water = 4.25 − 2.5 = 1.75 µL.
+  // 1 + 1.5 + 0.5 + 0.25 + 1.75 = 5.
+  const lig = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    vectorConcNgPerUl: 50,
+    inserts: [{ label: "Insert 1", insertBp: 1000, ratio: 3, concNgPerUl: 25 }],
+  });
+  const mix = ligationMix5uL({
+    vectorUl: lig.vectorUl,
+    inserts: lig.inserts.map((ins) => ({ label: ins.label, volumeUl: ins.volumeUl })),
+  });
+  check(
+    "5 µL mix, one insert: vector volume",
+    "Derived from existing mass/concentration: 50 ng / 50 ng·µL⁻¹ = 1 µL",
+    1,
+    mix.vectorUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, one insert: insert volume",
+    "NEB M0202 mass 37.5 ng at 25 ng/µL: 37.5 / 25 = 1.5 µL",
+    1.5,
+    mix.inserts[0].volumeUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, one insert: water is 4.25 − V_DNA",
+    "Derived: V_water = 5 − 1 − 1.5 − 0.5 − 0.25 = 4.25 − 2.5 = 1.75 µL",
+    1.75,
+    mix.waterUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, one insert: vector + insert + 0.5 + 0.25 + water = 5",
+    "Derived: 1 + 1.5 + 0.5 + 0.25 + 1.75 = 5 µL",
+    5,
+    mix.sumUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, one insert: water is not flagged as overflow",
+    "1.75 µL remainder is positive",
+    0,
+    mix.waterOverflow ? 1 : 0,
+    0
+  );
+}
+
+{
+  // Two inserts that fit in 5 µL.
+  // Vector 50 ng / 50 ng·µL⁻¹ = 1 µL
+  // A: 37.5 ng / 50 ng·µL⁻¹ = 0.75 µL
+  // B: 31.25 ng / 50 ng·µL⁻¹ = 0.625 µL
+  // V_DNA = 2.375 µL; V_water = 4.25 − 2.375 = 1.875 µL
+  // 1 + 0.75 + 0.625 + 0.5 + 0.25 + 1.875 = 5
+  const lig = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    vectorConcNgPerUl: 50,
+    inserts: [
+      { label: "A", insertBp: 1000, ratio: 3, concNgPerUl: 50 },
+      { label: "B", insertBp: 500, ratio: 5, concNgPerUl: 50 },
+    ],
+  });
+  const mix = ligationMix5uL({
+    vectorUl: lig.vectorUl,
+    inserts: lig.inserts.map((ins) => ({ label: ins.label, volumeUl: ins.volumeUl })),
+  });
+  check(
+    "5 µL mix, two inserts: first insert line is the independent volume",
+    "Derived: 37.5 ng / 50 ng·µL⁻¹ = 0.75 µL, listed separately from insert B",
+    0.75,
+    mix.inserts[0].volumeUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, two inserts: second insert line is the independent volume",
+    "Derived: 31.25 ng / 50 ng·µL⁻¹ = 0.625 µL",
+    0.625,
+    mix.inserts[1].volumeUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, two inserts: labels are kept on each line",
+    "Fragment labels A and B are not collapsed into a single Insert line",
+    1,
+    mix.inserts[0].label === "A" && mix.inserts[1].label === "B" ? 1 : 0,
+    0
+  );
+  check(
+    "5 µL mix, two inserts: fixed buffer and ligase are unchanged",
+    "User-supplied 0.5 µL buffer and 0.25 µL ligase, independent of the number of inserts",
+    0.75,
+    mix.bufferUl + mix.ligaseUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, two inserts: water = 4.25 − V_DNA",
+    "Derived: V_DNA = 1 + 0.75 + 0.625 = 2.375 µL; V_water = 4.25 − 2.375 = 1.875 µL",
+    1.875,
+    mix.waterUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, two inserts: all lines plus water sum to 5",
+    "Derived: 1 + 0.75 + 0.625 + 0.5 + 0.25 + 1.875 = 5 µL",
+    5,
+    mix.sumUl,
+    1e-12
+  );
+}
+
+{
+  // Overflow: DNA volumes + 0.75 > 5, water negative, not clamped.
+  // Vector 1 µL, A 1.5 µL, B 2.5 µL, V_DNA = 5 µL, water = 4.25 − 5 = −0.75 µL
+  // 1 + 1.5 + 2.5 + 0.5 + 0.25 + (−0.75) = 5
+  const lig = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    vectorConcNgPerUl: 50,
+    inserts: [
+      { label: "A", insertBp: 1000, ratio: 3, concNgPerUl: 25 },
+      { label: "B", insertBp: 500, ratio: 5, concNgPerUl: 12.5 },
+    ],
+  });
+  const mix = ligationMix5uL({
+    vectorUl: lig.vectorUl,
+    inserts: lig.inserts.map((ins) => ({ label: ins.label, volumeUl: ins.volumeUl })),
+  });
+  check(
+    "5 µL mix, negative water when DNA + 0.75 exceeds 5",
+    "Derived: V_DNA = 1 + 1.5 + 2.5 = 5 µL; V_water = 4.25 − 5 = −0.75 µL. Not clamped.",
+    -0.75,
+    mix.waterUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, overflow is flagged and DNA/enzyme volumes are not rescaled",
+    "waterOverflow is true; vector remains 1 µL, inserts 1.5 and 2.5 µL, buffer 0.5, ligase 0.25",
+    1,
+    mix.waterOverflow &&
+      mix.vectorUl === 1 &&
+      mix.inserts[0].volumeUl === 1.5 &&
+      mix.inserts[1].volumeUl === 2.5 &&
+      mix.bufferUl === 0.5 &&
+      mix.ligaseUl === 0.25
+      ? 1
+      : 0,
+    0
+  );
+  check(
+    "5 µL mix, including negative water still sums to 5",
+    "Derived: 1 + 1.5 + 2.5 + 0.5 + 0.25 + (−0.75) = 5 µL",
+    5,
+    mix.sumUl,
+    1e-12
+  );
+}
+
+{
+  // Missing vector concentration: vector volume not invented; buffer and ligase still shown.
+  const lig = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    inserts: [{ label: "Insert 1", insertBp: 1000, ratio: 3, concNgPerUl: 25 }],
+  });
+  const mix = ligationMix5uL({
+    vectorUl: lig.vectorUl,
+    inserts: lig.inserts.map((ins) => ({ label: ins.label, volumeUl: ins.volumeUl })),
+  });
+  check(
+    "5 µL mix, missing vector concentration: vector volume is not invented",
+    "No vector stock concentration was supplied, so vectorUl is null",
+    0,
+    mix.vectorUl == null && mix.missingVector ? 0 : 1,
+    0
+  );
+  check(
+    "5 µL mix, missing vector concentration: water is not invented",
+    "V_water cannot be filled without every DNA volume; waterUl is null, not a guessed remainder",
+    0,
+    mix.waterUl == null && mix.complete === false ? 0 : 1,
+    0
+  );
+  check(
+    "5 µL mix, missing vector concentration: fixed buffer and ligase are still listed",
+    "User-supplied 0.5 µL and 0.25 µL are shown even when a DNA volume is missing",
+    0.75,
+    mix.bufferUl + mix.ligaseUl,
+    1e-12
+  );
+  check(
+    "5 µL mix, missing vector concentration: the known insert volume is still listed",
+    "Insert 37.5 ng at 25 ng/µL remains 1.5 µL",
+    1.5,
+    mix.inserts[0].volumeUl,
+    1e-12
+  );
+}
+
+{
+  // Missing one of two insert concentrations: that volume is not invented.
+  const lig = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    vectorConcNgPerUl: 50,
+    inserts: [
+      { label: "A", insertBp: 1000, ratio: 3, concNgPerUl: 25 },
+      { label: "B", insertBp: 500, ratio: 5 },
+    ],
+  });
+  const mix = ligationMix5uL({
+    vectorUl: lig.vectorUl,
+    inserts: lig.inserts.map((ins) => ({ label: ins.label, volumeUl: ins.volumeUl })),
+  });
+  check(
+    "5 µL mix, missing insert concentration: that insert volume is not invented",
+    "Insert B has no stock concentration, so its volume is null; insert A remains 1.5 µL",
+    1,
+    mix.inserts[0].volumeUl === 1.5 &&
+      mix.inserts[1].volumeUl == null &&
+      mix.missingInserts.includes("B") &&
+      mix.waterUl == null
+      ? 1
+      : 0,
+    0
+  );
+  check(
+    "5 µL mix, missing insert concentration: buffer and ligase stay 0.5 and 0.25",
+    "Fixed lines are independent of whether every DNA volume is known",
+    0.5,
+    mix.bufferUl,
+    0
   );
 }
 

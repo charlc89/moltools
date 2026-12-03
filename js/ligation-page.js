@@ -1,4 +1,4 @@
-import { ligationReaction } from "./calc.js";
+import { ligationReaction, ligationMix5uL, LIGATION_MIX_TOTAL_UL } from "./calc.js";
 import {
   $,
   $all,
@@ -18,6 +18,7 @@ const errorBox = $("#error");
 const insertsEl = $("#inserts");
 const template = $("#insert-template");
 const addBtn = $("#add-insert");
+const mixOutput = $("#mix-output");
 
 let nextInsertId = 1;
 
@@ -112,6 +113,119 @@ function readInsert(card, index) {
   };
 }
 
+function mixDisplayLabel(mix, ins) {
+  if (mix.inserts.length === 1) {
+    if (!ins.label || /^Insert\s+\d+$/i.test(ins.label)) return "Insert";
+  }
+  return ins.label;
+}
+
+function volumeCell(valueUl, missingText) {
+  if (valueUl != null) return `${formatNum(valueUl)} µL`;
+  return `<span class="missing">${escapeHtml(missingText)}</span>`;
+}
+
+function renderMix(reaction) {
+  const mix = ligationMix5uL({
+    vectorUl: reaction.vectorUl,
+    inserts: reaction.inserts.map((ins) => ({
+      label: ins.label,
+      volumeUl: ins.volumeUl,
+    })),
+  });
+
+  const insertRows = mix.inserts
+    .map((ins) => {
+      const name = mixDisplayLabel(mix, ins);
+      const missing = `No volume: enter a stock concentration for ${name}.`;
+      return `<tr>
+        <td>${escapeHtml(name)}</td>
+        <td>${ins.volumeUl != null ? `${formatNum(ins.volumeUl)} µL` : `<span class="missing">${escapeHtml(missing)}</span>`}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const waterCell =
+    mix.waterUl != null
+      ? `<span class="${mix.waterOverflow ? "overflow" : ""}">${formatNum(mix.waterUl)} µL</span>`
+      : `<span class="missing">Cannot calculate water until every DNA volume is known.</span>`;
+
+  const totalCell = mix.complete
+    ? `${formatNum(mix.totalUl)} µL`
+    : `<span class="missing">Total is 5 µL once all DNA volumes are known.</span>`;
+
+  let notes = "";
+  if (mix.missingVector) {
+    notes += `<p class="warn">Vector volume is not listed because a stock concentration was not entered. That volume is not invented.</p>`;
+  }
+  for (const name of mix.missingInserts) {
+    const shown = mix.inserts.length === 1 && /^Insert\s+\d+$/i.test(name) ? "Insert" : name;
+    notes += `<p class="warn">${escapeHtml(shown)} volume is not listed because a stock concentration was not entered. That volume is not invented.</p>`;
+  }
+  if (mix.waterOverflow) {
+    notes += `<p class="warn">Water is ${formatNum(mix.waterUl)} µL: DNA (${formatNum(mix.totalDnaUl)} µL) plus 0.75 µL of buffer and ligase exceeds 5 µL. That overflow is reported as a negative remainder. DNA, buffer, and ligase volumes are not rescaled.</p>`;
+  }
+
+  const dnaConc =
+    reaction.totalDnaNg != null
+      ? reaction.totalDnaNg / LIGATION_MIX_TOTAL_UL
+      : null;
+  if (dnaConc != null) {
+    const inRange = dnaConc >= 1 && dnaConc <= 10;
+    notes += `<p>Total DNA (vector + inserts) in this 5 µL mix: <strong>${formatNum(dnaConc)} ng/µL</strong>. NEB’s stated guidance for efficient ligation is 1–10 ng/µL combined${inRange ? " — this value is inside that window." : " — this value is outside that window."} That is a comparison only.</p>`;
+  }
+
+  const work = [];
+  work.push("5 µL mix: V_water = 5 − V_vector − Σ V_insert − 0.5 − 0.25 = 4.25 − V_DNA");
+  work.push("10X T4 ligase buffer = 0.5 µL (fixed). 0.5 / 5 = 0.1, so the final buffer concentration is 1X.");
+  work.push("T4 ligase = 0.25 µL (fixed).");
+  if (mix.vectorUl != null) {
+    work.push(`vector = ${formatNum(mix.vectorUl)} µL`);
+  } else {
+    work.push("vector volume is missing (no stock concentration).");
+  }
+  for (const ins of mix.inserts) {
+    const name = mixDisplayLabel(mix, ins);
+    if (ins.volumeUl != null) work.push(`${name} = ${formatNum(ins.volumeUl)} µL`);
+    else work.push(`${name} volume is missing (no stock concentration).`);
+  }
+  if (mix.complete) {
+    const insertSum = mix.inserts.map((ins) => formatNum(ins.volumeUl)).join(" + ");
+    work.push(
+      `V_DNA = ${formatNum(mix.vectorUl)} + ${insertSum} = ${formatNum(mix.totalDnaUl)} µL`
+    );
+    work.push(
+      `V_water = 4.25 − ${formatNum(mix.totalDnaUl)} = ${formatNum(mix.waterUl)} µL`
+    );
+    work.push(
+      `total = ${formatNum(mix.vectorUl)} + ${insertSum} + 0.5 + 0.25 + ${formatNum(mix.waterUl)} = ${formatNum(mix.sumUl)} µL`
+    );
+  }
+
+  setHTML(
+    mixOutput,
+    `<table class="mix-table">
+      <thead><tr><th>Component</th><th>Volume</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Vector</td>
+          <td>${volumeCell(mix.vectorUl, "No volume: enter a vector stock concentration.")}</td>
+        </tr>
+        ${insertRows}
+        <tr><td>10X T4 ligase buffer</td><td>0.5 µL</td></tr>
+        <tr><td>T4 ligase</td><td>0.25 µL</td></tr>
+        <tr><td>Water</td><td>${waterCell}</td></tr>
+      </tbody>
+      <tfoot>
+        <tr><td>Total</td><td>${totalCell}</td></tr>
+      </tfoot>
+    </table>
+    ${notes}
+    <h3>Substitution</h3>
+    ${workLines(work)}`
+  );
+}
+
 function render() {
   for (const card of insertCards()) syncRatioEnabled(card);
 
@@ -121,17 +235,20 @@ function render() {
   );
   const vectorNg = vectorMassNg();
   const vConc = parseNumber($("#vector-conc").value);
-  const rxnVol = parseNumber($("#rxn-vol").value);
   const rawInserts = insertCards().map((card, i) => readInsert(card, i));
 
   try {
     if (vectorBp == null || vectorNg == null || rawInserts.some((ins) => ins.incomplete)) {
       show(results, false);
       show(errorBox, false);
+      setHTML(
+        mixOutput,
+        `<p class="hint">The 5 µL table is filled once vector and insert lengths, masses, and ratios are entered. 10X T4 ligase buffer is 0.5 µL and T4 ligase is 0.25 µL in every case.</p>`
+      );
       return;
     }
     if (
-      [vectorBp, vectorNg, vConc, rxnVol].some((v) => Number.isNaN(v)) ||
+      [vectorBp, vectorNg, vConc].some((v) => Number.isNaN(v)) ||
       rawInserts.some((ins) => ins.invalid)
     ) {
       throw new Error("All entered values must be finite numbers.");
@@ -141,7 +258,6 @@ function render() {
       vectorNg,
       vectorBp,
       vectorConcNgPerUl: vConc,
-      reactionUl: rxnVol,
       inserts: rawInserts.map((ins) => ({
         label: ins.label,
         insertBp: ins.insertBp,
@@ -192,29 +308,6 @@ function render() {
       );
     }
 
-    let leftoverNote = "";
-    if (rxnVol != null) {
-      lines.push(
-        ``,
-        `total DNA concentration in ${formatNum(rxnVol)} µL = (${formatNum(vectorNg)} + ${formatNum(reaction.totalInsertNg)}) ng / ${formatNum(rxnVol)} µL`,
-        `                      = ${formatNum(reaction.dnaNgPerUl)} ng/µL`
-      );
-      if (reaction.leftoverUl != null) {
-        lines.push(
-          `leftover volume = ${formatNum(rxnVol)} − ${formatNum(reaction.totalDnaUl)} = ${formatNum(reaction.leftoverUl)} µL`
-        );
-        if (reaction.leftoverUl < 0) {
-          leftoverNote = `<p class="warn">DNA volumes (${formatNum(reaction.totalDnaUl)} µL) exceed the ligation volume you entered (${formatNum(rxnVol)} µL). The leftover is negative; this page does not prescribe how to adjust that.</p>`;
-        } else {
-          leftoverNote = `<p>Leftover volume after vector and insert DNA: <strong>${formatNum(reaction.leftoverUl)} µL</strong>. That remainder is for whatever else you add (buffer, enzyme, water). This page does not prescribe those amounts.</p>`;
-        }
-      } else {
-        leftoverNote = `<p class="hint">Leftover volume is reported when a ligation volume and all DNA stock concentrations are entered.</p>`;
-      }
-      const inRange = reaction.dnaNgPerUl >= 1 && reaction.dnaNgPerUl <= 10;
-      leftoverNote += `<p>Total DNA (vector + inserts) in the volume you entered: <strong>${formatNum(reaction.dnaNgPerUl)} ng/µL</strong>. NEB’s stated guidance for efficient ligation is 1–10 ng/µL combined${inRange ? " — this value is inside that window." : " — this value is outside that window."} That is a comparison only; this page does not prescribe a reaction setup.</p>`;
-    }
-
     const insertRows = reaction.inserts
       .map(
         (ins) => `<div class="insert-result">
@@ -240,9 +333,6 @@ function render() {
       reaction.totalDnaUl != null
         ? `<dt>Total DNA volume</dt><dd>${formatNum(reaction.totalDnaUl)} µL</dd>`
         : "",
-      reaction.leftoverUl != null
-        ? `<dt>Leftover volume</dt><dd>${formatNum(reaction.leftoverUl)} µL</dd>`
-        : "",
     ].join("");
 
     const headline =
@@ -261,16 +351,17 @@ function render() {
         ${volRows}
       </dl>
       ${insertRows}
-      ${leftoverNote}
       <h3>Substitution</h3>
       ${workLines(lines)}`
     );
+    renderMix(reaction);
     show(errorBox, false);
     show(results, true);
   } catch (err) {
     setHTML(errorBox, err.message);
     show(errorBox, true);
     show(results, false);
+    setHTML(mixOutput, "");
   }
 }
 
