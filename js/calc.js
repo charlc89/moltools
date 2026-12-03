@@ -873,6 +873,62 @@ export function removePostedRecipe(list, id) {
   return list.filter((item) => item && item.id !== id);
 }
 
+/**
+ * Stable in-page id for a recipe article. Uses the recipe's own id (or an
+ * explicit articleId). Does not invent a name or id. If the value already
+ * begins with "recipe-", it is reused after sanitizing to [A-Za-z0-9_-].
+ *
+ * @param {object|string|null} recipe
+ * @returns {string}
+ */
+export function recipeArticleId(recipe) {
+  if (recipe == null) return "";
+  const raw =
+    typeof recipe === "string"
+      ? recipe
+      : recipe.articleId != null && String(recipe.articleId) !== ""
+        ? recipe.articleId
+        : recipe.id != null
+          ? recipe.id
+          : "";
+  const cleaned = String(raw).replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleaned) return "";
+  return cleaned.startsWith("recipe-") ? cleaned : `recipe-${cleaned}`;
+}
+
+/**
+ * Build jump-link items for a recipe navigation list from the recipes
+ * currently shown (user-posted or public/cited). Each item is
+ * { id, label, href }. Duplicate names are numbered so each link stays
+ * distinguishable; hrefs use the unique article id. Entries without a
+ * usable name or id are skipped. Names are not invented.
+ *
+ * @param {Array<object|null>} recipes
+ * @returns {{id: string, label: string, href: string}[]}
+ */
+export function recipeNavItems(recipes) {
+  if (!Array.isArray(recipes)) return [];
+  const pending = [];
+  const seen = new Set();
+  const nameCount = new Map();
+  for (const recipe of recipes) {
+    if (!recipe || typeof recipe !== "object") continue;
+    const name = (recipe.name != null ? String(recipe.name) : "").trim();
+    if (!name) continue;
+    const id = recipeArticleId(recipe);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const occurrence = (nameCount.get(name) || 0) + 1;
+    nameCount.set(name, occurrence);
+    pending.push({ id, name, href: `#${id}`, occurrence });
+  }
+  return pending.map((item) => ({
+    id: item.id,
+    label: nameCount.get(item.name) > 1 ? `${item.name} (${item.occurrence})` : item.name,
+    href: item.href,
+  }));
+}
+
 /** Normalise a DNA sequence: strip whitespace, uppercase. */
 export function normalizeSequence(raw) {
   if (typeof raw !== "string") {

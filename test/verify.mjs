@@ -33,6 +33,8 @@ import {
   removePostedRecipe,
   POSTED_RECIPE_ORIGIN,
   POSTED_RECIPE_ORIGIN_LABEL,
+  recipeArticleId,
+  recipeNavItems,
   tmWallace,
   tmSantaLucia1998,
 } from "../js/calc.js";
@@ -2048,6 +2050,170 @@ expectThrow(
     "Corrupt storage is treated as empty, not invented recipes",
     0,
     removePostedRecipe(null, "r-a").length,
+    0
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Recipe navigation: article ids and jump-link items
+// ---------------------------------------------------------------------------
+
+{
+  check(
+    "recipeArticleId prefixes a bare posted id",
+    "User-posted id r-nacl becomes the article id recipe-r-nacl",
+    0,
+    flag(recipeArticleId({ id: "r-nacl" }) === "recipe-r-nacl"),
+    0
+  );
+  check(
+    "recipeArticleId does not double-prefix an id that already starts with recipe-",
+    "A public/cited article id recipe-pbs is reused as recipe-pbs",
+    0,
+    flag(recipeArticleId({ id: "recipe-pbs" }) === "recipe-pbs"),
+    0
+  );
+  check(
+    "recipeArticleId sanitizes characters that are not valid in an HTML id",
+    "r foo! becomes recipe-rfoo; empty or symbol-only ids are rejected, not invented",
+    0,
+    flag(
+      recipeArticleId({ id: "r foo!" }) === "recipe-rfoo" &&
+        recipeArticleId(null) === "" &&
+        recipeArticleId({ id: "!!" }) === "" &&
+        recipeArticleId({ articleId: "recipe-custom", id: "r-x" }) === "recipe-custom"
+    ),
+    0
+  );
+}
+
+{
+  check(
+    "recipeNavItems of an empty or invalid list is []",
+    "No placeholder names are invented for an empty Recipes column",
+    0,
+    flag(
+      recipeNavItems([]).length === 0 &&
+        recipeNavItems(null).length === 0 &&
+        recipeNavItems(undefined).length === 0 &&
+        !recipeNavItems([]).some((item) => item.label)
+    ),
+    0
+  );
+}
+
+{
+  const items = recipeNavItems([
+    { id: "r-nacl", name: "1 M NaCl" },
+  ]);
+  check(
+    "recipeNavItems of one named recipe: id, label, and href",
+    "href is # plus the stable article id",
+    1,
+    items.length === 1 &&
+      items[0].id === "recipe-r-nacl" &&
+      items[0].label === "1 M NaCl" &&
+      items[0].href === "#recipe-r-nacl"
+      ? 1
+      : 0,
+    0
+  );
+}
+
+{
+  const items = recipeNavItems([
+    { id: "recipe-pbs", name: "PBS" },
+    { id: "r-nacl", name: "1 M NaCl" },
+  ]);
+  check(
+    "recipeNavItems includes public/cited and user-posted recipes, in order",
+    "Public id recipe-pbs is not rewritten; posted r-nacl becomes recipe-r-nacl",
+    2,
+    items.length === 2 &&
+      items[0].id === "recipe-pbs" &&
+      items[0].href === "#recipe-pbs" &&
+      items[0].label === "PBS" &&
+      items[1].id === "recipe-r-nacl" &&
+      items[1].href === "#recipe-r-nacl" &&
+      items[1].label === "1 M NaCl"
+      ? 2
+      : items.length,
+    0
+  );
+}
+
+{
+  const items = recipeNavItems([
+    { id: "r-a", name: "1 M NaCl" },
+    { id: "r-b", name: "1 M NaCl" },
+  ]);
+  check(
+    "recipeNavItems disambiguates duplicate names but keeps unique hrefs",
+    "Both entries are listed as 1 M NaCl (1) and 1 M NaCl (2); links go to recipe-r-a and recipe-r-b",
+    0,
+    flag(
+      items.length === 2 &&
+        items[0].label === "1 M NaCl (1)" &&
+        items[1].label === "1 M NaCl (2)" &&
+        items[0].href === "#recipe-r-a" &&
+        items[1].href === "#recipe-r-b" &&
+        items[0].href !== items[1].href
+    ),
+    0
+  );
+}
+
+{
+  const items = recipeNavItems([
+    { id: "r-keep", name: "Kept" },
+    { id: "r-blank", name: "   " },
+    { name: "No id" },
+    { id: "!!", name: "No usable id" },
+    null,
+    { id: "r-keep", name: "Duplicate id ignored" },
+    { id: "r-two", name: "Second" },
+  ]);
+  check(
+    "recipeNavItems skips blank names, unusable ids, and duplicate ids; does not invent replacements",
+    "Only Kept and Second remain, in that order",
+    2,
+    items.length === 2 &&
+      items[0].label === "Kept" &&
+      items[0].href === "#recipe-r-keep" &&
+      items[1].label === "Second" &&
+      items[1].href === "#recipe-r-two"
+      ? 2
+      : items.length,
+    0
+  );
+}
+
+{
+  const prep = reagentPreparation({
+    name: "1 M NaCl",
+    finalVolume: { value: 1, unit: "L" },
+    components: [
+      {
+        label: "NaCl",
+        mode: "solid",
+        finalConc: { value: 1, unit: "M" },
+        mw: { value: 58.44, unit: "g/mol" },
+      },
+    ],
+  });
+  const recipe = buildPostedRecipe(prep, { name: "1 M NaCl", id: "r-nacl" });
+  const items = recipeNavItems([recipe]);
+  check(
+    "recipeNavItems href matches recipeArticleId of a built posted recipe",
+    "The nav link target is the same stable id the article uses",
+    0,
+    flag(
+      items.length === 1 &&
+        items[0].id === recipeArticleId(recipe) &&
+        items[0].href === `#${recipeArticleId(recipe)}` &&
+        items[0].label === "1 M NaCl"
+    ),
     0
   );
 }

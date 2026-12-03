@@ -9,6 +9,8 @@ import {
   parsePostedRecipeList,
   removePostedRecipe,
   POSTED_RECIPES_STORAGE_KEY,
+  recipeArticleId,
+  recipeNavItems,
 } from "./calc.js";
 import {
   $,
@@ -35,6 +37,11 @@ const addBtn = $("#add-component");
 const postBtn = $("#post-recipe");
 const postStatus = $("#post-status");
 const recipeListEl = $("#recipe-list");
+const postedListEl = $("#posted-recipe-list");
+const recipesEmptyEl = $("#recipes-empty");
+const recipeNavEmpty = $("#recipe-nav-empty");
+const recipeNavList = $("#recipe-nav-list");
+
 
 const UNIT_LABEL = {
   L: "L",
@@ -209,7 +216,7 @@ function filenameFor(recipe) {
 }
 
 function articleId(recipe) {
-  return `recipe-${String(recipe.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return recipeArticleId(recipe);
 }
 
 function componentAmountText(row, volUnit) {
@@ -231,13 +238,61 @@ function componentInputsText(row) {
   return parts.join("; ");
 }
 
-function renderRecipeList() {
-  if (!postedRecipes.length) {
-    recipeListEl.dataset.recipes = "empty";
-    setHTML(recipeListEl, `<p class="empty-recipes">No recipes yet.</p>`);
+function collectVisibleRecipes() {
+  return [...document.querySelectorAll("#recipes article.recipe")].map((el) => ({
+    id: el.id || el.dataset.recipeId || "",
+    name: (el.querySelector("h3")?.textContent || "").trim(),
+  }));
+}
+
+function markCurrentRecipeNav() {
+  const hash = location.hash || "";
+  for (const link of $all("a[href^='#']", recipeNavList)) {
+    if (link.getAttribute("href") === hash) {
+      link.setAttribute("aria-current", "location");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  }
+}
+
+function renderRecipeNav() {
+  const items = recipeNavItems(collectVisibleRecipes());
+  if (!items.length) {
+    show(recipeNavEmpty, true);
+    recipeNavList.hidden = true;
+    setHTML(recipeNavList, "");
     return;
   }
-  recipeListEl.dataset.recipes = "posted";
+  show(recipeNavEmpty, false);
+  recipeNavList.hidden = false;
+  setHTML(
+    recipeNavList,
+    items
+      .map(
+        (item) =>
+          `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a></li>`
+      )
+      .join("")
+  );
+  markCurrentRecipeNav();
+}
+
+function syncRecipeHash() {
+  if (location.hash) {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!document.getElementById(id)) {
+      history.replaceState(null, "", `${location.pathname}${location.search}`);
+    }
+  }
+  markCurrentRecipeNav();
+}
+
+function renderRecipeList() {
+  const publicCount = recipeListEl.querySelectorAll("article.recipe:not([data-recipe-posted='true'])").length;
+  if (!postedRecipes.length) {
+    setHTML(postedListEl, "");
+  } else {
   const articles = postedRecipes
     .map((recipe) => {
       const volUnit = recipe.finalVolume.unit;
@@ -257,7 +312,7 @@ function renderRecipeList() {
       const overflowNote = recipe.waterOverflow
         ? `<p class="recipe-notes warn">Water is ${formatNum(waterOut)} ${uLabel(volUnit)}: the stock volumes exceed the final volume. That overflow is reported as a negative remainder. Component amounts were not rescaled.</p>`
         : "";
-      return `<article class="recipe" id="${escapeHtml(articleId(recipe))}" data-recipe-id="${escapeHtml(recipe.id)}">
+      return `<article class="recipe" id="${escapeHtml(articleId(recipe))}" data-recipe-id="${escapeHtml(recipe.id)}" data-recipe-posted="true" tabindex="-1">
         <h3>${escapeHtml(recipe.name)}</h3>
         <p class="recipe-source">${escapeHtml(recipe.originLabel)}</p>
         <p>Final volume: <strong>${formatNum(recipe.finalVolume.value)} ${uLabel(volUnit)}</strong></p>
@@ -297,7 +352,13 @@ function renderRecipeList() {
       </article>`;
     })
     .join("");
-  setHTML(recipeListEl, articles);
+  setHTML(postedListEl, articles);
+  }
+  const hasAny = publicCount + postedRecipes.length > 0;
+  recipeListEl.dataset.recipes = hasAny ? (postedRecipes.length ? "posted" : "present") : "empty";
+  if (recipesEmptyEl) show(recipesEmptyEl, !hasAny);
+  renderRecipeNav();
+  syncRecipeHash();
 }
 
 function recipeById(id) {
@@ -367,7 +428,14 @@ function postCurrentRecipe() {
     : `Posted “${recipe.name}” to Recipes for this session, but this browser blocked localStorage, so it may not remain after a reload.`;
   setPostStatus(confirm, { ok: true });
   const el = document.getElementById(articleId(recipe));
-  if (el) el.scrollIntoView({ block: "nearest" });
+  if (el) {
+    const hash = `#${articleId(recipe)}`;
+    if (location.hash !== hash) {
+      history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
+    }
+    markCurrentRecipeNav();
+    el.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function render() {
@@ -589,6 +657,26 @@ onInputs(form, () => {
   render();
 });
 
+window.addEventListener("hashchange", markCurrentRecipeNav);
+
+recipeNavList.addEventListener("click", (ev) => {
+  const link = ev.target.closest("a[href^='#']");
+  if (!link) return;
+  const id = decodeURIComponent((link.getAttribute("href") || "").slice(1));
+  const el = document.getElementById(id);
+  if (el) {
+    // Let the hash update, then keep the article reachable for keyboard users.
+    queueMicrotask(() => {
+      markCurrentRecipeNav();
+      if (typeof el.focus === "function") el.focus({ preventScroll: true });
+    });
+  }
+});
+
 addComponent({ label: "Component 1", mode: "solid" });
 renderRecipeList();
 render();
+if (location.hash) {
+  const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (el) el.scrollIntoView({ block: "start" });
+}

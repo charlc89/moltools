@@ -654,8 +654,93 @@ table.stacks th {
   padding: 0 1rem 0.5rem;
 }
 
-.recipe:first-child {
+.recipe-list > .recipe:first-child,
+.recipe-list > #posted-recipe-list:first-child > .recipe:first-child {
   border-top: 0;
+}
+
+
+.recipe-nav-heading {
+  margin: 0 0 0.3rem;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.recipe-nav-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.recipe-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+}
+
+.recipe-nav-list a {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.recipe-nav-list a[aria-current="location"] {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+}
+
+.recipe-nav {
+  font-size: 0.95rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.75rem 0.65rem;
+}
+
+.recipe {
+  scroll-margin-top: 4.75rem;
+}
+
+.recipe:target {
+  background: var(--result-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 0.55rem;
+  padding-right: 0.4rem;
+  border-radius: var(--radius);
+}
+
+@media (min-width: 56rem) {
+  main.reagents-page {
+    max-width: calc(var(--max) + 13rem);
+  }
+
+  .reagents-layout {
+    display: grid;
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+
+  .recipe-nav {
+    position: sticky;
+    top: 4.25rem;
+    max-height: calc(100vh - 5rem);
+    overflow: auto;
+    padding: 0.45rem 0.65rem 0.6rem;
+  }
+
+  .recipe-nav-list {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -669,7 +754,8 @@ table.stacks th {
   .site-header,
   footer,
   button,
-  .btn-row {
+  .btn-row,
+  .recipe-nav {
     display: none !important;
   }
   body,

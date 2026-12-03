@@ -21,7 +21,14 @@
       <a href="reagents.html" aria-current="page">Reagents</a>
     </nav>
   </header>
-  <main id="content">
+  <main id="content" class="reagents-page">
+    <div class="reagents-layout">
+      <nav class="recipe-nav" id="recipe-nav" aria-label="Recipes">
+        <p class="recipe-nav-heading">Recipes</p>
+        <p class="recipe-nav-empty" id="recipe-nav-empty">No recipes yet</p>
+        <ol class="recipe-nav-list" id="recipe-nav-list" hidden></ol>
+      </nav>
+      <div class="reagents-body">
     <h1>Reagents</h1>
     <p class="lead">Component amounts for a preparation with a shared final volume. Two calculation modes are labeled and are not mixed. You can post a completed preparation to the Recipes list on this page. Posted recipes stay in this browser only.</p>
 
@@ -142,7 +149,9 @@
       <p>Use <strong>Post recipe</strong> after the amounts have been calculated to add a preparation to this list. Public, cited recipes will also appear here when compositions are supplied; none have been supplied yet.</p>
       <p class="hint">Posted recipes are stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a recipe to the public repository from the browser. Use Copy or Download if you want to send a recipe for the public page. This is not a protocol list, and no buffer, commercial formulation, or enzyme recipe has been filled in by default.</p>
       <div id="recipe-list" class="recipe-list" data-recipes="empty">
-        <p class="empty-recipes">No recipes yet.</p>
+        <!-- Public or cited recipes, when supplied, belong here as article.recipe with a stable id. None are shipped. -->
+        <div id="posted-recipe-list"></div>
+        <p class="empty-recipes" id="recipes-empty">No recipes yet.</p>
       </div>
     </section>
 
@@ -154,6 +163,8 @@
         <li>Water / diluent is the remainder V<sub>final</sub> − Σ V<sub>stock</sub>. Solid masses are not converted into a volume. A negative remainder is reported and is not clamped.</li>
       </ul>
     </section>
+      </div>
+    </div>
   </main>
   <footer>
     <p>Calculators only — no wet-lab protocols. Formula sources are listed on each page.</p>
