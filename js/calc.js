@@ -160,6 +160,104 @@ export function volumeUlFromMassNg(massNg, concNgPerUl) {
 }
 
 /**
+ * Apply ligationInsertMass independently to each insert against one vector.
+ *
+ * For insert i:
+ *   insert_ng_i = vector_ng × (insert_bp_i / vector_bp) × ratio_i
+ *   moles_i = mass_i / (bp_i × 650)
+ *   volume_µL_i = mass_ng_i / conc_i   (if a concentration is supplied)
+ *
+ * Totals are sums of those independent results. This is the same published
+ * two-partner mass formula, used once per insert; it is not a multi-fragment
+ * assembly protocol.
+ *
+ * @param {object} args
+ * @param {number} args.vectorNg
+ * @param {number} args.vectorBp
+ * @param {number} [args.vectorConcNgPerUl]
+ * @param {number} [args.reactionUl]
+ * @param {Array<{label?: string, insertBp: number, ratio: number, concNgPerUl?: number}>} args.inserts
+ */
+export function ligationReaction({
+  vectorNg,
+  vectorBp,
+  vectorConcNgPerUl,
+  reactionUl,
+  inserts,
+}) {
+  assertPositive("vector mass", vectorNg);
+  assertPositive("vector length", vectorBp);
+  if (!Array.isArray(inserts) || inserts.length < 1) {
+    throw new Error("Provide at least one insert");
+  }
+
+  const vectorMoles = dsdnaMassToMoles(vectorNg * 1e-9, vectorBp).moles;
+  let vectorUl = null;
+  if (vectorConcNgPerUl != null) {
+    vectorUl = volumeUlFromMassNg(vectorNg, vectorConcNgPerUl);
+  }
+
+  const insertResults = inserts.map((ins, i) => {
+    const labelRaw = ins.label != null ? String(ins.label).trim() : "";
+    const label = labelRaw || `Insert ${i + 1}`;
+    const one = ligationInsertMass({
+      vectorNg,
+      vectorBp,
+      insertBp: ins.insertBp,
+      ratio: ins.ratio,
+    });
+    let volumeUl = null;
+    if (ins.concNgPerUl != null) {
+      volumeUl = volumeUlFromMassNg(one.insertNg, ins.concNgPerUl);
+    }
+    return {
+      index: i + 1,
+      label,
+      insertBp: ins.insertBp,
+      ratio: ins.ratio,
+      insertNg: one.insertNg,
+      insertMoles: one.insertMoles,
+      actualRatio: one.actualRatio,
+      concNgPerUl: ins.concNgPerUl != null ? ins.concNgPerUl : null,
+      volumeUl,
+    };
+  });
+
+  const totalInsertNg = insertResults.reduce((s, r) => s + r.insertNg, 0);
+  const totalInsertMoles = insertResults.reduce((s, r) => s + r.insertMoles, 0);
+  const volumesKnown = insertResults.every((r) => r.volumeUl != null);
+  const totalInsertUl = volumesKnown
+    ? insertResults.reduce((s, r) => s + r.volumeUl, 0)
+    : null;
+  const totalDnaUl =
+    vectorUl != null && totalInsertUl != null ? vectorUl + totalInsertUl : null;
+  const leftoverUl =
+    reactionUl != null && totalDnaUl != null ? reactionUl - totalDnaUl : null;
+  const totalDnaNg = vectorNg + totalInsertNg;
+  let dnaNgPerUl = null;
+  if (reactionUl != null) {
+    assertPositive("reaction volume", reactionUl);
+    dnaNgPerUl = totalDnaNg / reactionUl;
+  }
+
+  return {
+    vectorNg,
+    vectorBp,
+    vectorMoles,
+    vectorUl,
+    inserts: insertResults,
+    totalInsertNg,
+    totalInsertMoles,
+    totalInsertUl,
+    totalDnaNg,
+    totalDnaUl,
+    reactionUl: reactionUl != null ? reactionUl : null,
+    leftoverUl,
+    dnaNgPerUl,
+  };
+}
+
+/**
  * Dilution: C1 V1 = C2 V2.
  * Concentrations must be in the same unit; volumes in the same unit.
  * Returns stock volume V1 and diluent volume (V2 − V1).

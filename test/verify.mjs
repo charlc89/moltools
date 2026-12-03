@@ -14,6 +14,7 @@ import {
   linearDsdnaMolesOfEnds,
   linearDsdnaEndMolarity,
   ligationInsertMass,
+  ligationReaction,
   volumeUlFromMassNg,
   dilution,
   molaritySolve,
@@ -349,6 +350,233 @@ check(
     "Derived: V = m / c = 37.5 / 25 = 1.5 µL",
     1.5,
     vol,
+    1e-12
+  );
+}
+
+// Multi-insert: the published formula applied independently to each insert.
+{
+  const r = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    inserts: [{ label: "Insert 1", insertBp: 1000, ratio: 3 }],
+  });
+  check(
+    "Multi-insert API, single insert, regresses NEB 4 kb / 1 kb / 3:1 mass",
+    "Regression: ligationReaction with one insert must match ligationInsertMass and the NEB M0202 example 50 × (1000/4000) × 3 = 37.5 ng",
+    37.5,
+    r.inserts[0].insertNg,
+    1e-12
+  );
+  check(
+    "Multi-insert API, single insert, total insert mass equals that insert",
+    "Derived: totalInsertNg is the sum of one term, 37.5 ng",
+    37.5,
+    r.totalInsertNg,
+    1e-12
+  );
+  const single = ligationInsertMass({
+    vectorNg: 50,
+    vectorBp: 4000,
+    insertBp: 1000,
+    ratio: 3,
+  });
+  check(
+    "Multi-insert API, single insert moles match ligationInsertMass",
+    "Regression: same 650 formula, one insert",
+    single.insertMoles,
+    r.inserts[0].insertMoles,
+    1e-20
+  );
+}
+
+{
+  const r = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 5000,
+    inserts: [{ insertBp: 1000, ratio: 3 }],
+  });
+  check(
+    "Multi-insert API, single insert, regresses NEB 5 kb / 1 kb / 3:1 mass",
+    "Regression: NEB FAQ 50 × (1000/5000) × 3 = 30 ng, via ligationReaction with one insert",
+    30,
+    r.totalInsertNg,
+    1e-12
+  );
+}
+
+{
+  const vector = { vectorNg: 50, vectorBp: 4000 };
+  const a = { label: "A", insertBp: 1000, ratio: 3, concNgPerUl: 25 };
+  const b = { label: "B", insertBp: 500, ratio: 5, concNgPerUl: 12.5 };
+  const singleA = ligationInsertMass({ ...vector, insertBp: a.insertBp, ratio: a.ratio });
+  const singleB = ligationInsertMass({ ...vector, insertBp: b.insertBp, ratio: b.ratio });
+  const volA = volumeUlFromMassNg(singleA.insertNg, a.concNgPerUl);
+  const volB = volumeUlFromMassNg(singleB.insertNg, b.concNgPerUl);
+  const r = ligationReaction({
+    ...vector,
+    vectorConcNgPerUl: 50,
+    reactionUl: 20,
+    inserts: [a, b],
+  });
+  // A: 50 × (1000/4000) × 3 = 37.5 ng; 37.5/25 = 1.5 µL
+  // B: 50 × (500/4000) × 5 = 31.25 ng; 31.25/12.5 = 2.5 µL
+  // vector volume: 50/50 = 1 µL
+  // totals: mass 68.75 ng; DNA volume 1+1.5+2.5 = 5 µL; leftover 20−5 = 15 µL
+  check(
+    "Two inserts: first mass equals an independent single-insert calculation",
+    "Derived from the cited formula, applied independently: 50 ng × (1000/4000) × 3 = 37.5 ng, same as ligationInsertMass for insert A alone",
+    singleA.insertNg,
+    r.inserts[0].insertNg,
+    1e-12
+  );
+  check(
+    "Two inserts: second mass equals an independent single-insert calculation",
+    "Derived: 50 ng × (500/4000) × 5 = 31.25 ng, same as ligationInsertMass for insert B alone",
+    singleB.insertNg,
+    r.inserts[1].insertNg,
+    1e-12
+  );
+  check(
+    "Two inserts: first volume equals the independent volume",
+    "Derived: 37.5 ng / 25 ng·µL⁻¹ = 1.5 µL",
+    volA,
+    r.inserts[0].volumeUl,
+    1e-12
+  );
+  check(
+    "Two inserts: second volume equals the independent volume",
+    "Derived: 31.25 ng / 12.5 ng·µL⁻¹ = 2.5 µL",
+    volB,
+    r.inserts[1].volumeUl,
+    1e-12
+  );
+  check(
+    "Two inserts: total insert mass is the sum of the independent masses",
+    "Derived: 37.5 + 31.25 = 68.75 ng",
+    singleA.insertNg + singleB.insertNg,
+    r.totalInsertNg,
+    1e-12
+  );
+  check(
+    "Two inserts: total insert volume is the sum of the independent volumes",
+    "Derived: 1.5 + 2.5 = 4 µL",
+    volA + volB,
+    r.totalInsertUl,
+    1e-12
+  );
+  check(
+    "Two inserts: vector volume from 50 ng at 50 ng/µL",
+    "Derived: 50 / 50 = 1 µL",
+    1,
+    r.vectorUl,
+    1e-12
+  );
+  check(
+    "Two inserts: total DNA volume is vector plus inserts",
+    "Derived: 1 + 1.5 + 2.5 = 5 µL",
+    5,
+    r.totalDnaUl,
+    1e-12
+  );
+  check(
+    "Two inserts: leftover volume in a 20 µL ligation",
+    "Derived: leftover = V_reaction − (V_vector + Σ V_insert) = 20 − 5 = 15 µL. This is a remainder, not a buffer or enzyme recipe.",
+    15,
+    r.leftoverUl,
+    1e-12
+  );
+  check(
+    "Two inserts: each insert keeps its own molar ratio",
+    "Derived: actualRatio for A is 3 and for B is 5, not a blended ratio",
+    3,
+    r.inserts[0].actualRatio,
+    1e-12
+  );
+  check(
+    "Two inserts: second insert molar ratio is 5",
+    "Derived from the 5:1 input for insert B",
+    5,
+    r.inserts[1].actualRatio,
+    1e-12
+  );
+}
+
+{
+  // Three inserts, mixed ratios, no concentrations: masses only.
+  // 50 ng of 4 kb vector:
+  //   800 bp at 1:1 → 50 × (800/4000) × 1 = 10 ng
+  //   1200 bp at 3:1 → 50 × (1200/4000) × 3 = 45 ng
+  //   200 bp at 10:1 → 50 × (200/4000) × 10 = 25 ng
+  // total 80 ng
+  const vector = { vectorNg: 50, vectorBp: 4000 };
+  const specs = [
+    { label: "short", insertBp: 800, ratio: 1 },
+    { label: "mid", insertBp: 1200, ratio: 3 },
+    { label: "adaptor", insertBp: 200, ratio: 10 },
+  ];
+  const singles = specs.map((s) =>
+    ligationInsertMass({ ...vector, insertBp: s.insertBp, ratio: s.ratio })
+  );
+  const r = ligationReaction({ ...vector, inserts: specs });
+  check(
+    "Three inserts: first mass equals independent 1:1 calculation",
+    "Derived: 50 × (800/4000) × 1 = 10 ng",
+    10,
+    r.inserts[0].insertNg,
+    1e-12
+  );
+  check(
+    "Three inserts: second mass equals independent 3:1 calculation",
+    "Derived: 50 × (1200/4000) × 3 = 45 ng",
+    45,
+    r.inserts[1].insertNg,
+    1e-12
+  );
+  check(
+    "Three inserts: third mass equals independent 10:1 calculation",
+    "Derived: 50 × (200/4000) × 10 = 25 ng",
+    25,
+    r.inserts[2].insertNg,
+    1e-12
+  );
+  check(
+    "Three inserts: total insert mass is the sum of the three independent masses",
+    "Derived: 10 + 45 + 25 = 80 ng, also equal to Σ ligationInsertMass",
+    singles[0].insertNg + singles[1].insertNg + singles[2].insertNg,
+    r.totalInsertNg,
+    1e-12
+  );
+  check(
+    "Three inserts without concentrations leave volumes unset",
+    "Derived: volume is only reported when a stock concentration is supplied; leftover is then also unset",
+    0,
+    r.totalInsertUl === null && r.leftoverUl === null && r.totalDnaUl === null ? 0 : 1,
+    0
+  );
+}
+
+expectThrow(
+  "Multi-insert API rejects an empty insert list",
+  "At least one insert is required; the single-insert formula is applied per fragment",
+  () => ligationReaction({ vectorNg: 50, vectorBp: 4000, inserts: [] }),
+  "at least one insert"
+);
+
+{
+  const r = ligationReaction({
+    vectorNg: 50,
+    vectorBp: 4000,
+    vectorConcNgPerUl: 10,
+    reactionUl: 2,
+    inserts: [{ insertBp: 1000, ratio: 3, concNgPerUl: 10 }],
+  });
+  // vector 50/10 = 5 µL; insert 37.5/10 = 3.75 µL; total DNA 8.75 µL; leftover 2 − 8.75 = −6.75 µL
+  check(
+    "Leftover volume may be negative when DNA volumes exceed the ligation volume",
+    "Derived: 2 − (50/10 + 37.5/10) = 2 − 8.75 = −6.75 µL. Reported, not adjusted into a protocol.",
+    -6.75,
+    r.leftoverUl,
     1e-12
   );
 }

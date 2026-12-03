@@ -11,7 +11,7 @@ Each calculator shows its formula, the inputs, and the substitution with the cur
 
 | Page | What it computes |
 | --- | --- |
-| [Ligation](https://charlc89.github.io/moltools/ligation.html) | Insert mass and pipette volumes from vector mass, lengths, and an insert:vector molar ratio |
+| [Ligation](https://charlc89.github.io/moltools/ligation.html) | Insert mass and pipette volumes from vector mass, lengths, and an insert:vector molar ratio, for one or more inserts |
 | [Dilution](https://charlc89.github.io/moltools/dilution.html) | Stock and diluent volumes from C₁V₁ = C₂V₂ |
 | [Molarity](https://charlc89.github.io/moltools/molarity.html) | Interconversion of mass, molecular weight, volume, and molarity |
 | [dsDNA mass / moles](https://charlc89.github.io/moltools/dsdna.html) | Mass ↔ moles for double-stranded DNA, using 650 g·mol⁻¹·bp⁻¹ |
@@ -24,14 +24,16 @@ This is a project GitHub Pages site, so the base path is `/moltools/`. Links and
 Do not treat these notes as a substitute for the cited pages. Each calculator page also lists the sources in place.
 
 **Ligation.**  
-Insert mass (ng) = vector mass (ng) × (insert bp / vector bp) × (insert:vector molar ratio).  
-Moles = mass (g) / (bp × 650 g·mol⁻¹·bp⁻¹).  
-Volume (µL) = mass (ng) / concentration (ng/µL).
+For each insert *i*, independently:  
+insert mass_i (ng) = vector mass (ng) × (insert bp_i / vector bp) × (insert:vector molar ratio_i).  
+Moles_i = mass_i (g) / (bp_i × 650 g·mol⁻¹·bp⁻¹).  
+Volume_i (µL) = mass_i (ng) / concentration_i (ng/µL).  
+Totals are sums of those per-insert results. Leftover volume, if a ligation volume and all DNA concentrations are entered, is the ligation volume minus the sum of vector and insert volumes.
 
 - New England Biolabs, [Ligation Protocol with T4 DNA Ligase (NEB #M0202)](https://www.neb.com/en/protocols/dna-ligation-with-t4-dna-ligase-m0202). Example: 50 ng of a 4 kb vector with a 1 kb insert at 1:3 vector:insert → 37.5 ng insert. Guidance (not a hidden default): about 20–30 fmol of vector, insert:vector ratios 1:1 to 1:10 for single insertions, combined DNA 1–10 ng/µL.
 - New England Biolabs, [How to calculate the molarity of ends?](https://www.neb.com/en/faqs/how-to-calculate-the-molarity-of-ends). Example: 50 ng of a 5 kb vector, 1 kb insert, 3:1 → 30 ng insert.
 
-The calculator reports DNA masses, moles, and volumes only. It does not invent enzyme or buffer volumes.
+The calculator reports DNA masses, moles, and volumes only. It does not invent enzyme or buffer volumes. Multiple inserts use the same published two-partner formula once per fragment; this is not an assembly protocol.
 
 **Dilution.**  
 C₁V₁ = C₂V₂; V₁ = (C₂ × V₂) / C₁; V_diluent = V₂ − V₁. Standard conservation of solute. C₁ and C₂ must share a unit, as must the volumes.
