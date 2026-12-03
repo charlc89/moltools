@@ -1,0 +1,458 @@
+/**
+ * Shared calculation functions for moltools.
+ * Used by the Pages site and by test/verify.mjs — do not duplicate the math.
+ *
+ * Constants and formulas are documented on the calculator pages and in README.md.
+ */
+
+/** NEB Nucleic Acid Data: MW of dsDNA = (bp) × 650 daltons/base pair. */
+export const DSDNA_G_PER_MOL_PER_BP = 650;
+
+/** Avogadro constant, SI exact (2019). */
+export const AVOGADRO = 6.02214076e23;
+
+/** Gas constant used in SantaLucia Tm, cal·K⁻¹·mol⁻¹ (SantaLucia & Hicks 2004). */
+export const R_CAL = 1.9872;
+
+/**
+ * Unified nearest-neighbour ΔH° (kcal/mol) and ΔS° (cal·K⁻¹·mol⁻¹)
+ * in 1 M NaCl. SantaLucia 1998, PNAS 95:1460–1465, Table 2.
+ * Keys are the 5′→3′ dinucleotide on one strand (the complement is implied).
+ */
+export const SANTALUCIA_1998_NN = Object.freeze({
+  AA: { h: -7.9, s: -22.2 },
+  TT: { h: -7.9, s: -22.2 },
+  AT: { h: -7.2, s: -20.4 },
+  TA: { h: -7.2, s: -21.3 },
+  CA: { h: -8.5, s: -22.7 },
+  TG: { h: -8.5, s: -22.7 },
+  GT: { h: -8.4, s: -22.4 },
+  AC: { h: -8.4, s: -22.4 },
+  CT: { h: -7.8, s: -21.0 },
+  AG: { h: -7.8, s: -21.0 },
+  GA: { h: -8.2, s: -22.2 },
+  TC: { h: -8.2, s: -22.2 },
+  CG: { h: -10.6, s: -27.2 },
+  GC: { h: -9.8, s: -24.4 },
+  GG: { h: -8.0, s: -19.9 },
+  CC: { h: -8.0, s: -19.9 },
+});
+
+/** Initiation terms, per terminal base pair. SantaLucia 1998, Table 2. */
+export const SANTALUCIA_1998_INIT = Object.freeze({
+  GC: { h: 0.1, s: -2.8 },
+  AT: { h: 2.3, s: 4.1 },
+});
+
+/** Symmetry correction for a self-complementary duplex. SantaLucia 1998, Table 2. */
+export const SANTALUCIA_1998_SYMMETRY = Object.freeze({ h: 0, s: -1.4 });
+
+const COMPLEMENT = { A: "T", T: "A", G: "C", C: "G" };
+
+export function assertPositive(name, value) {
+  if (!(typeof value === "number" && Number.isFinite(value) && value > 0)) {
+    throw new Error(`${name} must be a finite number greater than zero`);
+  }
+}
+
+export function assertNonNegative(name, value) {
+  if (!(typeof value === "number" && Number.isFinite(value) && value >= 0)) {
+    throw new Error(`${name} must be a finite number ≥ 0`);
+  }
+}
+
+/**
+ * Molecular weight of a dsDNA molecule, g/mol.
+ * MW = length_bp × 650 g·mol⁻¹·bp⁻¹
+ * (NEB, Nucleic Acid Data: "MW of a double-stranded DNA molecule =
+ * (# of base pairs) × (650 daltons/base pair)").
+ */
+export function dsdnaMw(lengthBp) {
+  assertPositive("length", lengthBp);
+  return lengthBp * DSDNA_G_PER_MOL_PER_BP;
+}
+
+/**
+ * Mass (grams) → moles of dsDNA molecules.
+ * moles = mass_g / (length_bp × 650 g·mol⁻¹·bp⁻¹)
+ */
+export function dsdnaMassToMoles(massG, lengthBp) {
+  assertNonNegative("mass", massG);
+  const mw = dsdnaMw(lengthBp);
+  return { moles: massG / mw, mwGPerMol: mw };
+}
+
+/**
+ * Moles of dsDNA molecules → mass (grams).
+ * mass_g = moles × length_bp × 650 g·mol⁻¹·bp⁻¹
+ */
+export function dsdnaMolesToMass(moles, lengthBp) {
+  assertNonNegative("moles", moles);
+  const mw = dsdnaMw(lengthBp);
+  return { massG: moles * mw, mwGPerMol: mw };
+}
+
+/**
+ * Moles of ends for linear dsDNA = 2 × moles of molecules
+ * (NEB Nucleic Acid Data).
+ */
+export function linearDsdnaMolesOfEnds(molesMolecules) {
+  assertNonNegative("moles", molesMolecules);
+  return 2 * molesMolecules;
+}
+
+/**
+ * Molarity of ends (mol/L) for linear dsDNA at a given mass concentration.
+ * NEB FAQ: Molarity of ends = [(µg/µL) ÷ (bp × 650)] × 2
+ * which is 2 × (mass concentration in g/L) / MW.
+ * massConcGL is grams per litre (equivalent to µg/µL).
+ */
+export function linearDsdnaEndMolarity(massConcGL, lengthBp) {
+  assertNonNegative("mass concentration", massConcGL);
+  const mw = dsdnaMw(lengthBp);
+  const molarityMolecules = massConcGL / mw;
+  return {
+    molarityMolecules,
+    molarityEnds: 2 * molarityMolecules,
+    mwGPerMol: mw,
+  };
+}
+
+/**
+ * Insert mass required for a chosen insert:vector molar ratio.
+ *
+ * insert_ng = vector_ng × (insert_bp / vector_bp) × ratio
+ *
+ * This is the standard rearrangement of
+ *   moles_insert / moles_vector = ratio
+ * with moles = mass / (bp × 650). The 650 cancels, so the mass ratio
+ * depends only on lengths and the molar ratio (NEB T4 DNA Ligase protocol
+ * example and NEB "How to calculate the molarity of ends?" FAQ).
+ *
+ * ratio is insert:vector, so 3 means 3 insert molecules per vector molecule.
+ */
+export function ligationInsertMass({ vectorNg, vectorBp, insertBp, ratio }) {
+  assertPositive("vector mass", vectorNg);
+  assertPositive("vector length", vectorBp);
+  assertPositive("insert length", insertBp);
+  assertPositive("insert:vector molar ratio", ratio);
+
+  const insertNg = vectorNg * (insertBp / vectorBp) * ratio;
+  const vectorMoles = dsdnaMassToMoles(vectorNg * 1e-9, vectorBp).moles;
+  const insertMoles = dsdnaMassToMoles(insertNg * 1e-9, insertBp).moles;
+  const actualRatio = insertMoles / vectorMoles;
+
+  return {
+    insertNg,
+    vectorMoles,
+    insertMoles,
+    actualRatio,
+  };
+}
+
+/**
+ * Volume (µL) from mass (ng) and concentration (ng/µL).
+ */
+export function volumeUlFromMassNg(massNg, concNgPerUl) {
+  assertNonNegative("mass", massNg);
+  assertPositive("concentration", concNgPerUl);
+  return massNg / concNgPerUl;
+}
+
+/**
+ * Dilution: C1 V1 = C2 V2.
+ * Concentrations must be in the same unit; volumes in the same unit.
+ * Returns stock volume V1 and diluent volume (V2 − V1).
+ */
+export function dilution({ c1, c2, v2 }) {
+  assertPositive("stock concentration C1", c1);
+  assertPositive("final concentration C2", c2);
+  assertPositive("final volume V2", v2);
+  if (c2 > c1) {
+    throw new Error("Final concentration C2 is higher than stock C1; this is a concentration, not a dilution");
+  }
+  const v1 = (c2 * v2) / c1;
+  const diluent = v2 - v1;
+  if (diluent < 0) {
+    throw new Error("Required stock volume exceeds the final volume");
+  }
+  return { v1, diluent, v2 };
+}
+
+/**
+ * Convert a quantity to a base SI unit.
+ */
+export const MASS_TO_G = Object.freeze({
+  g: 1,
+  mg: 1e-3,
+  ug: 1e-6,
+  µg: 1e-6,
+  ng: 1e-9,
+  pg: 1e-12,
+});
+
+export const VOLUME_TO_L = Object.freeze({
+  L: 1,
+  l: 1,
+  mL: 1e-3,
+  ml: 1e-3,
+  uL: 1e-6,
+  µL: 1e-6,
+  nL: 1e-9,
+});
+
+export const CONC_TO_MOL_PER_L = Object.freeze({
+  M: 1,
+  mM: 1e-3,
+  uM: 1e-6,
+  µM: 1e-6,
+  nM: 1e-9,
+  pM: 1e-12,
+});
+
+export const MW_TO_G_PER_MOL = Object.freeze({
+  "g/mol": 1,
+  Da: 1,
+  kDa: 1e3,
+});
+
+function factor(table, unit, kind) {
+  if (!(unit in table)) {
+    throw new Error(`Unknown ${kind} unit: ${unit}`);
+  }
+  return table[unit];
+}
+
+/**
+ * Interconvert mass, MW, volume, and molarity.
+ * Provide any three of {mass, mw, volume, molarity} (each with a unit).
+ * The omitted one is solved from:
+ *   moles = mass_g / MW_(g/mol)
+ *   molarity_(mol/L) = moles / volume_L
+ *   mass_g = molarity × volume_L × MW
+ */
+export function molaritySolve(input) {
+  const has = {
+    mass: input.mass != null && input.mass.value != null,
+    mw: input.mw != null && input.mw.value != null,
+    volume: input.volume != null && input.volume.value != null,
+    molarity: input.molarity != null && input.molarity.value != null,
+  };
+  const provided = Object.keys(has).filter((k) => has[k]);
+  if (provided.length !== 3) {
+    throw new Error("Provide exactly three of mass, MW, volume, and molarity");
+  }
+
+  let massG = has.mass
+    ? (assertNonNegative("mass", input.mass.value), input.mass.value * factor(MASS_TO_G, input.mass.unit, "mass"))
+    : null;
+  let mw = has.mw
+    ? (assertPositive("MW", input.mw.value), input.mw.value * factor(MW_TO_G_PER_MOL, input.mw.unit, "MW"))
+    : null;
+  let volumeL = has.volume
+    ? (assertPositive("volume", input.volume.value), input.volume.value * factor(VOLUME_TO_L, input.volume.unit, "volume"))
+    : null;
+  let molarity = has.molarity
+    ? (assertNonNegative("molarity", input.molarity.value),
+      input.molarity.value * factor(CONC_TO_MOL_PER_L, input.molarity.unit, "concentration"))
+    : null;
+
+  let solved;
+  if (!has.mass) {
+    massG = molarity * volumeL * mw;
+    solved = "mass";
+  } else if (!has.mw) {
+    if (molarity * volumeL === 0) {
+      throw new Error("Cannot solve for MW when moles are zero");
+    }
+    mw = massG / (molarity * volumeL);
+    if (!(mw > 0) || !Number.isFinite(mw)) {
+      throw new Error("Cannot solve for a positive MW from these values");
+    }
+    solved = "mw";
+  } else if (!has.volume) {
+    if (molarity === 0) {
+      throw new Error("Cannot solve for volume when molarity is zero");
+    }
+    volumeL = massG / (mw * molarity);
+    if (!(volumeL > 0) || !Number.isFinite(volumeL)) {
+      throw new Error("Cannot solve for a positive volume from these values");
+    }
+    solved = "volume";
+  } else {
+    if (volumeL === 0) {
+      throw new Error("Cannot solve for molarity when volume is zero");
+    }
+    molarity = massG / (mw * volumeL);
+    solved = "molarity";
+  }
+
+  const moles = massG / mw;
+  return {
+    solved,
+    massG,
+    mwGPerMol: mw,
+    volumeL,
+    molarityMolPerL: molarity,
+    moles,
+  };
+}
+
+export function convertFromBase(value, unit, table) {
+  return value / factor(table, unit, "unit");
+}
+
+/** Normalise a DNA sequence: strip whitespace, uppercase. */
+export function normalizeSequence(raw) {
+  if (typeof raw !== "string") {
+    throw new Error("Sequence must be a string");
+  }
+  return raw.replace(/\s+/g, "").toUpperCase();
+}
+
+export function validateDnaSequence(seq) {
+  if (seq.length === 0) {
+    throw new Error("Sequence is empty");
+  }
+  if (!/^[ACGT]+$/.test(seq)) {
+    throw new Error("Sequence must contain only A, C, G, and T (ambiguous bases are not handled)");
+  }
+  return seq;
+}
+
+export function countBases(seq) {
+  const counts = { A: 0, C: 0, G: 0, T: 0 };
+  for (const b of seq) counts[b]++;
+  return counts;
+}
+
+export function reverseComplement(seq) {
+  let out = "";
+  for (let i = seq.length - 1; i >= 0; i--) {
+    out += COMPLEMENT[seq[i]];
+  }
+  return out;
+}
+
+export function isSelfComplementary(seq) {
+  return seq === reverseComplement(seq);
+}
+
+/**
+ * Wallace 2+4 rule for short oligos:
+ *   Tm (°C) = 2(A+T) + 4(G+C)
+ *
+ * Thein & Wallace (1986), in Human Genetic Diseases: A Practical Approach,
+ * pp. 33–50. Commonly used for oligos of about 14 nt or shorter.
+ * No salt or concentration term. This method is not mixed with any other.
+ */
+export function tmWallace(rawSequence) {
+  const seq = validateDnaSequence(normalizeSequence(rawSequence));
+  const n = countBases(seq);
+  const at = n.A + n.T;
+  const gc = n.G + n.C;
+  const tmC = 2 * at + 4 * gc;
+  return {
+    sequence: seq,
+    length: seq.length,
+    counts: n,
+    at,
+    gc,
+    tmC,
+  };
+}
+
+function terminalInit(base) {
+  return base === "G" || base === "C" ? SANTALUCIA_1998_INIT.GC : SANTALUCIA_1998_INIT.AT;
+}
+
+/**
+ * SantaLucia 1998 nearest-neighbour Tm for a perfectly matched DNA/DNA duplex.
+ *
+ * ΔH° and ΔS° are summed over the 10 Watson–Crick stacks plus initiation
+ * at each terminus and, if the oligo is self-complementary, the symmetry
+ * term (SantaLucia 1998, Table 2; parameters referenced to 1 M NaCl).
+ *
+ * Salt (Eq. 8): ΔS°([Na+]) = ΔS°(1 M) + 0.368 × N × ln[Na+]
+ *   where N = length − 1 (number of nearest-neighbour stacks / phosphates
+ *   per strand, for an oligo without terminal phosphates). ΔH° is taken
+ *   as salt-independent. [Na+] is in mol/L. No magnesium term is applied
+ *   (the 1998 paper treats monovalent salt only).
+ *
+ * Tm (°C) = ΔH° / (ΔS° + R ln(Ct / x)) − 273.15
+ *   ΔH° in cal/mol, ΔS° in cal·K⁻¹·mol⁻¹,
+ *   R = 1.9872 cal·K⁻¹·mol⁻¹ (SantaLucia & Hicks 2004),
+ *   Ct = total strand concentration (mol/L),
+ *   x = 4 for a non-self-complementary duplex (equimolar complementary
+ *   strands), x = 1 if the oligo is self-complementary.
+ *
+ * @param {string} rawSequence
+ * @param {{ ctMolPerL: number, sodiumMolPerL: number }} conditions
+ */
+export function tmSantaLucia1998(rawSequence, conditions) {
+  const seq = validateDnaSequence(normalizeSequence(rawSequence));
+  if (seq.length < 2) {
+    throw new Error("Nearest-neighbour Tm requires a sequence of at least 2 nt");
+  }
+  const ctMolPerL = conditions.ctMolPerL;
+  const sodiumMolPerL = conditions.sodiumMolPerL;
+  assertPositive("total strand concentration Ct", ctMolPerL);
+  assertPositive("sodium concentration", sodiumMolPerL);
+
+  let dH_kcal = 0;
+  let dS = 0;
+  const stacks = [];
+  for (let i = 0; i < seq.length - 1; i++) {
+    const dinuc = seq[i] + seq[i + 1];
+    const param = SANTALUCIA_1998_NN[dinuc];
+    dH_kcal += param.h;
+    dS += param.s;
+    stacks.push({ dinuc, h: param.h, s: param.s });
+  }
+
+  const init5 = terminalInit(seq[0]);
+  const init3 = terminalInit(seq[seq.length - 1]);
+  dH_kcal += init5.h + init3.h;
+  dS += init5.s + init3.s;
+
+  const selfComp = isSelfComplementary(seq);
+  if (selfComp) {
+    dH_kcal += SANTALUCIA_1998_SYMMETRY.h;
+    dS += SANTALUCIA_1998_SYMMETRY.s;
+  }
+
+  const nStacks = seq.length - 1;
+  const dS_1M = dS;
+  const saltCorr = 0.368 * nStacks * Math.log(sodiumMolPerL);
+  const dS_salt = dS_1M + saltCorr;
+
+  const dH_cal = dH_kcal * 1000;
+  const x = selfComp ? 1 : 4;
+  const lnTerm = Math.log(ctMolPerL / x);
+  const denom = dS_salt + R_CAL * lnTerm;
+  if (denom === 0 || !Number.isFinite(denom)) {
+    throw new Error("Tm denominator is zero or not finite; check Ct and thermodynamics");
+  }
+  const tmK = dH_cal / denom;
+  const tmC = tmK - 273.15;
+
+  return {
+    sequence: seq,
+    length: seq.length,
+    selfComplementary: selfComp,
+    stacks,
+    init5,
+    init3,
+    dH_kcal,
+    dS_1M,
+    nStacks,
+    sodiumMolPerL,
+    saltCorr,
+    dS_salt,
+    ctMolPerL,
+    x,
+    lnTerm,
+    tmK,
+    tmC,
+  };
+}

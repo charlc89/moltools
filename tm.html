@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Melting temperature calculator — moltools</title>
+  <meta name="description" content="DNA Tm by the Wallace 2+4 rule and by SantaLucia 1998 nearest-neighbour thermodynamics, reported separately.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Calculators">
+      <a href="ligation.html">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html">Molarity</a>
+      <a href="dsdna.html">dsDNA</a>
+      <a href="tm.html" aria-current="page">Tm</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Melting temperature</h1>
+    <p class="lead">Two published methods are shown side by side. They are not combined, and the page does not switch methods silently with length.</p>
+
+    <form id="form" class="panel grid" novalidate>
+      <label>DNA sequence <span class="hint">(A, C, G, T only; whitespace ignored; ambiguous bases are rejected)</span>
+        <textarea id="seq" name="seq" spellcheck="false" autocapitalize="characters" rows="4" placeholder="e.g. TTGCTGACAGGATGCAGAAG">TTGCTGACAGGATGCAGAAG</textarea>
+      </label>
+      <div class="grid grid-2">
+        <label>Total strand concentration C<sub>t</sub> <span class="hint">(SantaLucia only)</span>
+          <span class="field-row">
+            <input type="number" id="ct" name="ct" inputmode="decimal" min="0" step="any" value="250">
+            <select id="ct-unit" class="unit" aria-label="Ct unit">
+              <option value="nM" selected>nM</option>
+              <option value="uM">µM</option>
+              <option value="mM">mM</option>
+            </select>
+          </span>
+        </label>
+        <label>Sodium [Na<sup>+</sup>] <span class="hint">(SantaLucia only)</span>
+          <span class="field-row">
+            <input type="number" id="na" name="na" inputmode="decimal" min="0" step="any" value="50">
+            <select id="na-unit" class="unit" aria-label="Sodium unit">
+              <option value="mM" selected>mM</option>
+              <option value="M">M</option>
+            </select>
+          </span>
+        </label>
+      </div>
+      <p class="hint">Defaults, shown above and used unless you change them: C<sub>t</sub> = 250 nM and [Na<sup>+</sup>] = 50 mM. C<sub>t</sub> is the <em>total</em> strand concentration as in SantaLucia 1998 (for two equimolar non-self-complementary strands, each strand is C<sub>t</sub>/2). These defaults are common starting values, not values hidden in the 1998 paper. The Wallace method does not use salt or concentration.</p>
+    </form>
+
+    <div id="error" class="warn" hidden></div>
+    <div id="results" hidden></div>
+
+    <section class="source">
+      <h2>Methods and sources</h2>
+
+      <h3>1. Wallace 2+4 rule (short oligos)</h3>
+      <div class="formula">T<sub>m</sub> (°C) = 2(A + T) + 4(G + C)</div>
+      <p>Thein, S. L. &amp; Wallace, R. B. (1986), in <em>Human Genetic Diseases: A Practical Approach</em> (ed. K. E. Davies), pp. 33–50, IRL Press. This is the rule implemented as <code>Tm_Wallace</code> in Biopython, and it is intended as a rough estimate for short primers, commonly quoted for oligos of about 14 nt or shorter. There is no salt or oligo-concentration term. For longer primers the arithmetic is still shown, labelled as this rule, and should not be treated as a reliable T<sub>m</sub>.</p>
+
+      <h3>2. SantaLucia 1998 nearest-neighbour</h3>
+      <div class="formula">
+        ΔH° = Σ ΔH°(stacks) + ΔH°(init, each terminus) [+ ΔH°(symmetry) = 0]<br>
+        ΔS°(1 M NaCl) = Σ ΔS°(stacks) + ΔS°(init) [+ ΔS°(symmetry) = −1.4 cal·K<sup>−1</sup>·mol<sup>−1</sup> if self-complementary]<br>
+        ΔS°([Na<sup>+</sup>]) = ΔS°(1 M) + 0.368 × N × ln[Na<sup>+</sup>], &nbsp; N = length − 1<br>
+        T<sub>m</sub> (°C) = ΔH° / (ΔS° + R ln(C<sub>t</sub> / x)) − 273.15
+      </div>
+      <p>SantaLucia, J., Jr. (1998) <em>Proc. Natl Acad. Sci. USA</em> 95:1460–1465, Table 2 (unified NN ΔH° and ΔS° in 1 M NaCl) and Eq. 8 (oligonucleotide salt dependence). ΔH° is taken as salt-independent, as in that paper. R = 1.9872 cal·K<sup>−1</sup>·mol<sup>−1</sup> (SantaLucia &amp; Hicks, 2004, <em>Annu. Rev. Biophys. Biomol. Struct.</em> 33:415–440, Eq. 3). x = 4 for a non-self-complementary duplex and x = 1 if the sequence is self-complementary (equals its reverse complement). Parameters describe a perfectly matched DNA/DNA duplex. Mismatches, dangling ends, hairpins, primer-dimers, and magnesium are not modelled — the 1998 salt correction is monovalent sodium only. If your buffer has Mg<sup>2+</sup>, this T<sub>m</sub> is not corrected for it.</p>
+    </section>
+
+  </main>
+  <footer>
+    <p>Calculators only — no wet-lab protocols. Formula sources are listed on each page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/tm-page.js"></script>
+</body>
+</html>

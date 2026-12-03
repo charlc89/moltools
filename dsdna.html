@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dsDNA mass / moles — moltools</title>
+  <meta name="description" content="Convert mass and moles for double-stranded DNA using 650 g/mol per bp.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Calculators">
+      <a href="ligation.html">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html">Molarity</a>
+      <a href="dsdna.html" aria-current="page">dsDNA</a>
+      <a href="tm.html">Tm</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>dsDNA mass / moles</h1>
+    <p class="lead">Convert between mass and moles of double-stranded DNA molecules. The constant used here is <strong>650 g·mol<sup>−1</sup> per base pair</strong>.</p>
+
+    <div class="formula">
+      MW (g·mol<sup>−1</sup>) = length (bp) × 650<br>
+      moles = mass (g) / MW<br>
+      mass (g) = moles × MW<br>
+      molecules = moles × N<sub>A</sub>, &nbsp; N<sub>A</sub> = 6.02214076×10<sup>23</sup> mol<sup>−1</sup><br>
+      moles of ends (linear dsDNA) = 2 × moles of molecules
+    </div>
+
+    <form id="form" class="panel grid" novalidate>
+      <label>DNA length
+        <span class="field-row">
+          <input type="number" id="length" name="length" inputmode="decimal" min="0" step="any" value="1000" required>
+          <select id="length-unit" class="unit" aria-label="Length unit">
+            <option value="bp" selected>bp</option>
+            <option value="kb">kb</option>
+          </select>
+        </span>
+      </label>
+      <fieldset>
+        <legend>Convert</legend>
+        <div class="radios">
+          <label><input type="radio" name="mode" value="mass-to-moles" checked> Mass → moles</label>
+          <label><input type="radio" name="mode" value="moles-to-mass"> Moles → mass</label>
+        </div>
+      </fieldset>
+      <label id="mass-label">Mass
+        <span class="field-row">
+          <input type="number" id="mass" name="mass" inputmode="decimal" min="0" step="any" value="1">
+          <select id="mass-unit" class="unit" aria-label="Mass unit">
+            <option value="ug" selected>µg</option>
+            <option value="g">g</option>
+            <option value="mg">mg</option>
+            <option value="ng">ng</option>
+            <option value="pg">pg</option>
+          </select>
+        </span>
+      </label>
+      <label id="moles-label" hidden>Moles
+        <span class="field-row">
+          <input type="number" id="moles" name="moles" inputmode="decimal" min="0" step="any" value="1">
+          <select id="moles-unit" class="unit" aria-label="Amount unit">
+            <option value="pmol" selected>pmol</option>
+            <option value="mol">mol</option>
+            <option value="nmol">nmol</option>
+            <option value="fmol">fmol</option>
+            <option value="amol">amol</option>
+          </select>
+        </span>
+      </label>
+      <label>Optional mass concentration <span class="hint">(to report molarity of molecules and of ends for linear DNA)</span>
+        <span class="field-row">
+          <input type="number" id="conc" name="conc" inputmode="decimal" min="0" step="any" placeholder="e.g. 250">
+          <select id="conc-unit" class="unit" aria-label="Concentration unit">
+            <option value="ng_ul" selected>ng/µL</option>
+            <option value="ug_ml">µg/mL</option>
+            <option value="ug_ul">µg/µL</option>
+          </select>
+        </span>
+      </label>
+    </form>
+
+    <div id="error" class="warn" hidden></div>
+    <div id="results" class="results" hidden></div>
+
+    <section class="source">
+      <h2>Sources and the 650 constant</h2>
+      <ul>
+        <li>New England Biolabs, <a href="https://www.neb.com/en/tools-and-resources/usage-guidelines/nucleic-acid-data">Nucleic Acid Data</a>: “MW of a double-stranded DNA molecule = (# of base pairs) × (650 daltons/base pair).” The same page also states “Average molecular weight of a base pair = 617.96 g/mol, excluding the water molecule removed during polymerization.” This calculator uses the 650 rule stated for MW of a dsDNA molecule, which is also the constant in NEB’s end-molarity FAQ examples.</li>
+        <li>The tabulated conversions on that same NEB page (for example 1 pmol of 1000 bp DNA = 0.66 µg, 1 µg of 1000 bp DNA = 1.52 pmol) are numerically consistent with 660 Da/bp, not 650. With 650, those values are 0.65 µg and 1.538 pmol. This site follows the written 650 formula and does not silently switch to 660.</li>
+        <li>New England Biolabs, <a href="https://www.neb.com/en/faqs/how-to-calculate-the-molarity-of-ends">How to calculate the molarity of ends?</a>: Molarity of ends = [(µg/µL) ÷ (bp × 650)] × 2, for linear dsDNA. Example: 250 ng/µL of a 5 kb linear molecule → 154 nM ends (exact 650 arithmetic: 153.85 nM).</li>
+        <li>N<sub>A</sub> = 6.02214076×10<sup>23</sup> mol<sup>−1</sup> is the SI exact value (2019 redefinition; BIPM SI Brochure, 9th edition).</li>
+      </ul>
+    </section>
+
+  </main>
+  <footer>
+    <p>Calculators only — no wet-lab protocols. Formula sources are listed on each page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/dsdna-page.js"></script>
+</body>
+</html>

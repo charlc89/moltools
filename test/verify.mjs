@@ -1,0 +1,747 @@
+#!/usr/bin/env node
+/**
+ * Verification of the same functions the site uses (js/calc.js).
+ * Run from the repo root: node test/verify.mjs
+ * Exits non-zero if any case fails.
+ */
+
+import {
+  DSDNA_G_PER_MOL_PER_BP,
+  AVOGADRO,
+  R_CAL,
+  dsdnaMassToMoles,
+  dsdnaMolesToMass,
+  linearDsdnaMolesOfEnds,
+  linearDsdnaEndMolarity,
+  ligationInsertMass,
+  volumeUlFromMassNg,
+  dilution,
+  molaritySolve,
+  tmWallace,
+  tmSantaLucia1998,
+} from "../js/calc.js";
+
+const results = [];
+
+function nearlyEqual(got, expected, tol) {
+  if (!Number.isFinite(got) || !Number.isFinite(expected)) return false;
+  return Math.abs(got - expected) <= tol;
+}
+
+function check(example, source, expected, got, tol, extra = "") {
+  const pass = nearlyEqual(got, expected, tol);
+  results.push({
+    example,
+    source,
+    expected,
+    got,
+    tol,
+    pass,
+    extra,
+  });
+  const flag = pass ? "PASS" : "FAIL";
+  const line = `${flag}  ${example}\n      source:    ${source}\n      expected:  ${expected}\n      got:       ${got}\n      tolerance: ${tol}${extra ? `\n      ${extra}` : ""}`;
+  console.log(line);
+  if (!pass) {
+    console.log("");
+  }
+}
+
+function expectThrow(example, source, fn, messageIncludes) {
+  let threw = false;
+  let msg = "";
+  try {
+    fn();
+  } catch (e) {
+    threw = true;
+    msg = e.message || String(e);
+  }
+  const pass = threw && (!messageIncludes || msg.includes(messageIncludes));
+  results.push({
+    example,
+    source,
+    expected: `throws: ${messageIncludes || "Error"}`,
+    got: threw ? `threw: ${msg}` : "no throw",
+    tol: 0,
+    pass,
+    extra: "",
+  });
+  console.log(
+    `${pass ? "PASS" : "FAIL"}  ${example}\n      source:    ${source}\n      expected:  throws (${messageIncludes || "Error"})\n      got:       ${threw ? msg : "no throw"}`
+  );
+}
+
+console.log("moltools formula verification\n");
+
+// ---------------------------------------------------------------------------
+// Constant
+// ---------------------------------------------------------------------------
+check(
+  "dsDNA average mass constant is 650 g·mol⁻¹·bp⁻¹",
+  "NEB Nucleic Acid Data: MW of dsDNA = (# bp) × (650 daltons/base pair); also NEB FAQ 'How to calculate the molarity of ends?'",
+  650,
+  DSDNA_G_PER_MOL_PER_BP,
+  0
+);
+
+check(
+  "Avogadro constant (SI exact, 2019)",
+  "BIPM SI Brochure, 9th ed.: N_A = 6.02214076 × 10²³ mol⁻¹",
+  6.02214076e23,
+  AVOGADRO,
+  0
+);
+
+// ---------------------------------------------------------------------------
+// dsDNA mass/moles — NEB FAQ and protocol numbers use 650
+// ---------------------------------------------------------------------------
+{
+  // 50 ng of 4 kb vector. NEB T4 ligase protocol reports 0.020 pmol.
+  // Exact with 650: 50e-9 / (4000 × 650) = 1.9230769e-14 mol = 0.019230769 pmol.
+  const r = dsdnaMassToMoles(50e-9, 4000);
+  check(
+    "50 ng of 4 kb dsDNA → moles (exact 650)",
+    "Derived from NEB 650 Da/bp: 50×10⁻⁹ g / (4000 × 650 g·mol⁻¹) = 1.9230769×10⁻¹⁴ mol. NEB T4 DNA Ligase protocol (M0202) reports this as 0.020 pmol (rounded).",
+    1.923076923076923e-14,
+    r.moles,
+    1e-20,
+    `NEB published rounding: 0.020 pmol; got pmol = ${r.moles * 1e12}`
+  );
+  check(
+    "50 ng of 4 kb dsDNA is within 0.001 pmol of NEB's 0.020 pmol",
+    "NEB T4 DNA Ligase protocol (M0202): Vector DNA (4 kb) 50 ng (0.020 pmol)",
+    0.02,
+    r.moles * 1e12,
+    0.001
+  );
+}
+
+{
+  // 37.5 ng of 1 kb. NEB reports 0.060 pmol.
+  const r = dsdnaMassToMoles(37.5e-9, 1000);
+  check(
+    "37.5 ng of 1 kb dsDNA → moles (exact 650)",
+    "Derived: 37.5×10⁻⁹ / (1000 × 650) = 5.7692308×10⁻¹⁴ mol. NEB M0202 reports 0.060 pmol (rounded).",
+    5.769230769230769e-14,
+    r.moles,
+    1e-20
+  );
+  check(
+    "37.5 ng of 1 kb dsDNA is within 0.003 pmol of NEB's 0.060 pmol",
+    "NEB T4 DNA Ligase protocol (M0202): Insert DNA (1 kb) 37.5 ng (0.060 pmol)",
+    0.06,
+    r.moles * 1e12,
+    0.003
+  );
+}
+
+{
+  // Reverse: 0.020 pmol of 4 kb → mass. Exact 0.020 pmol × 4000 × 650 = 52 ng.
+  // 50 ng was rounded to 0.020 pmol; the exact inverse of 0.020 pmol is 52 ng.
+  const r = dsdnaMolesToMass(0.02e-12, 4000);
+  check(
+    "0.020 pmol of 4 kb dsDNA → mass (exact 650)",
+    "Derived from 650 Da/bp: 0.020×10⁻¹² mol × 4000 × 650 = 5.2×10⁻⁸ g = 52 ng. (The protocol's 50 ng is the input they rounded to 0.020 pmol.)",
+    52e-9,
+    r.massG,
+    1e-18
+  );
+}
+
+{
+  // 1 µg of 1000 bp with 650: 1e-6 / 650000 = 1.5384615 pmol.
+  // Note: NEB's tabulated '1 µg of 1000 bp DNA = 1.52 pmol' and
+  // '1 pmol of 1000 bp DNA = 0.66 µg' are consistent with 660 Da/bp,
+  // not the 650 stated on the same page. We follow the stated 650 formula
+  // and do not treat 1.52 pmol as the expected value for this calculator.
+  const r = dsdnaMassToMoles(1e-6, 1000);
+  check(
+    "1 µg of 1000 bp dsDNA → pmol (650, not the 1.52 pmol table entry)",
+    "Derived from the stated NEB 650 formula: 1×10⁻⁶ g / (1000 × 650) = 1.5384615 pmol. (NEB table 1.52 pmol matches 660 Da/bp; see README.)",
+    1.5384615384615385e-12,
+    r.moles,
+    1e-18
+  );
+
+  const r2 = dsdnaMolesToMass(1e-12, 1000);
+  check(
+    "1 pmol of 1000 bp dsDNA → µg (650)",
+    "Derived: 1×10⁻¹² × 1000 × 650 = 6.5×10⁻⁷ g = 0.65 µg (NEB table 0.66 µg matches 660).",
+    0.65e-6,
+    r2.massG,
+    1e-18
+  );
+}
+
+{
+  // pUC18/19, 2686 bp, 1 µg with 650: 1e-6 / (2686*650) = 5.7277e-13 mol = 0.5728 pmol
+  const r = dsdnaMassToMoles(1e-6, 2686);
+  const expected = 1e-6 / (2686 * 650);
+  check(
+    "1 µg of 2686 bp (pUC18/19) → pmol (650)",
+    "Derived from 650: 1×10⁻⁶ / (2686 × 650) = 0.57277 pmol. NEB table lists 0.57 pmol (agrees to two decimals).",
+    expected,
+    r.moles,
+    1e-20
+  );
+}
+
+{
+  // NEB FAQ end molarity, 650 explicit.
+  // 250 ng/µL = 0.25 µg/µL = 0.25 g/L of 5 kb linear DNA.
+  // [(0.25) / (5000 × 650)] × 2 = 1.5384615e-7 M = 153.846 nM ≈ 154 nM.
+  const r = linearDsdnaEndMolarity(0.25, 5000);
+  check(
+    "End molarity of 250 ng/µL linear 5 kb DNA",
+    "NEB FAQ 'How to calculate the molarity of ends?': [(0.25 µg/µL) ÷ (5000 × 650)] × 2 = 154 nM",
+    154e-9,
+    r.molarityEnds,
+    0.2e-9,
+    `exact ${r.molarityEnds * 1e9} nM`
+  );
+
+  // 50 ng in 20 µL: 50/20 = 2.5 ng/µL = 0.0025 µg/µL → 1.54 nM ends
+  const r2 = linearDsdnaEndMolarity(0.0025, 5000);
+  check(
+    "End molarity of 50 ng of 5 kb vector in 20 µL",
+    "NEB FAQ: 50 ng ÷ 20 µL = 0.0025 µg/µL; [(0.0025) ÷ (5000 × 650)] × 2 = 1.54 nM",
+    1.54e-9,
+    r2.molarityEnds,
+    0.005e-9,
+    `exact ${r2.molarityEnds * 1e9} nM`
+  );
+
+  const ends = linearDsdnaMolesOfEnds(1e-12);
+  check(
+    "Moles of ends of linear dsDNA = 2 × moles of molecules",
+    "NEB Nucleic Acid Data: moles of ends of a dsDNA molecule = 2 × (grams of DNA) / MW",
+    2e-12,
+    ends,
+    0
+  );
+}
+
+{
+  const r = dsdnaMassToMoles(1e-6, 1000);
+  const molecules = r.moles * AVOGADRO;
+  // 1.5384615e-12 * 6.02214076e23 = 9.2648e11
+  check(
+    "1 µg of 1000 bp → molecule count (650 × N_A)",
+    "Derived: moles × 6.02214076×10²³. (NEB table 9.1×10¹¹ uses the 1.52 pmol / 660 rounding.)",
+    1.5384615384615385e-12 * 6.02214076e23,
+    molecules,
+    1e4
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Ligation
+// ---------------------------------------------------------------------------
+{
+  const r = ligationInsertMass({
+    vectorNg: 50,
+    vectorBp: 4000,
+    insertBp: 1000,
+    ratio: 3,
+  });
+  check(
+    "Ligation insert mass: 50 ng of 4 kb vector, 1 kb insert, 3:1",
+    "NEB T4 DNA Ligase protocol (M0202): 50 ng vector (4 kb) with 1:3 vector:insert → 37.5 ng insert (0.060 pmol). Formula: 50 × (1000/4000) × 3 = 37.5 ng",
+    37.5,
+    r.insertNg,
+    1e-12
+  );
+  check(
+    "Ligation 3:1 recovers the molar ratio",
+    "By construction of insert_ng = vector_ng × (insert_bp/vector_bp) × ratio, with MW = bp × 650",
+    3,
+    r.actualRatio,
+    1e-12
+  );
+}
+
+{
+  const r = ligationInsertMass({
+    vectorNg: 50,
+    vectorBp: 5000,
+    insertBp: 1000,
+    ratio: 3,
+  });
+  check(
+    "Ligation insert mass: 50 ng of 5 kb vector, 1 kb insert, 3:1",
+    "NEB FAQ 'How to calculate the molarity of ends?': 3:1 insert:vector → 30 ng of 1 kb insert. 50 × (1000/5000) × 3 = 30 ng",
+    30,
+    r.insertNg,
+    1e-12
+  );
+}
+
+{
+  const r = ligationInsertMass({
+    vectorNg: 50,
+    vectorBp: 3000,
+    insertBp: 1000,
+    ratio: 3,
+  });
+  check(
+    "Ligation insert mass: 50 ng of 3 kb vector, 1 kb insert, 3:1",
+    "Derived from the same formula: 50 × (1000/3000) × 3 = 50 ng",
+    50,
+    r.insertNg,
+    1e-12
+  );
+}
+
+{
+  const r = ligationInsertMass({
+    vectorNg: 100.1,
+    vectorBp: 6000,
+    insertBp: 2000,
+    ratio: 3,
+  });
+  // NEBioCalculator tutorial uses 100.1 ng of 6 kb at 1:3 vector:insert
+  // 100.1 × (2000/6000) × 3 = 100.1 ng
+  check(
+    "Ligation insert mass: 100.1 ng of 6 kb vector, 2 kb insert, 3:1",
+    "Derived (NEBioCalculator ligation-module tutorial uses these lengths and 100.1 ng vector at a 1:3 vector:insert starting ratio): 100.1 × (2000/6000) × 3 = 100.1 ng",
+    100.1,
+    r.insertNg,
+    1e-12
+  );
+}
+
+{
+  const r = ligationInsertMass({
+    vectorNg: 50,
+    vectorBp: 4000,
+    insertBp: 1000,
+    ratio: 1,
+  });
+  check(
+    "Ligation insert mass: 1:1 with 50 ng of 4 kb, 1 kb insert",
+    "Derived: 50 × (1000/4000) × 1 = 12.5 ng",
+    12.5,
+    r.insertNg,
+    1e-12
+  );
+}
+
+{
+  const r = ligationInsertMass({
+    vectorNg: 50,
+    vectorBp: 4000,
+    insertBp: 1000,
+    ratio: 5,
+  });
+  check(
+    "Ligation insert mass: 5:1 with 50 ng of 4 kb, 1 kb insert",
+    "Derived: 50 × (1000/4000) × 5 = 62.5 ng",
+    62.5,
+    r.insertNg,
+    1e-12
+  );
+}
+
+{
+  const vol = volumeUlFromMassNg(37.5, 25);
+  check(
+    "Volume from mass and concentration: 37.5 ng at 25 ng/µL",
+    "Derived: V = m / c = 37.5 / 25 = 1.5 µL",
+    1.5,
+    vol,
+    1e-12
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Dilution  C1 V1 = C2 V2
+// ---------------------------------------------------------------------------
+{
+  const r = dilution({ c1: 10, c2: 1, v2: 100 });
+  check(
+    "Dilution: 10 mM stock → 1 mM in 100 µL, stock volume",
+    "C1V1 = C2V2: V1 = (1 × 100) / 10 = 10 µL",
+    10,
+    r.v1,
+    1e-12
+  );
+  check(
+    "Dilution: 10 mM stock → 1 mM in 100 µL, diluent volume",
+    "V_diluent = V2 − V1 = 100 − 10 = 90 µL",
+    90,
+    r.diluent,
+    1e-12
+  );
+}
+
+{
+  const r = dilution({ c1: 50, c2: 10, v2: 50 });
+  check(
+    "Dilution: 50 ng/µL → 10 ng/µL in 50 µL, stock volume",
+    "V1 = (10 × 50) / 50 = 10 µL",
+    10,
+    r.v1,
+    1e-12
+  );
+  check(
+    "Dilution: 50 ng/µL → 10 ng/µL in 50 µL, diluent volume",
+    "V_diluent = 50 − 10 = 40 µL",
+    40,
+    r.diluent,
+    1e-12
+  );
+}
+
+{
+  // 1/1000 dilution, 1 mL final
+  const r = dilution({ c1: 1000, c2: 1, v2: 1000 });
+  check(
+    "Dilution: 1000-fold, 1 mL final, stock volume",
+    "V1 = (1 × 1000) / 1000 = 1 (same volume unit)",
+    1,
+    r.v1,
+    1e-12
+  );
+}
+
+expectThrow(
+  "Dilution rejects C2 > C1",
+  "C1V1 = C2V2 is a dilution identity; concentrating is out of scope",
+  () => dilution({ c1: 1, c2: 2, v2: 10 }),
+  "concentration, not a dilution"
+);
+
+// ---------------------------------------------------------------------------
+// Molarity
+// ---------------------------------------------------------------------------
+{
+  // 58.44 g of a MW 58.44 g/mol solute in 1 L is 1 M.
+  const r = molaritySolve({
+    mass: { value: 58.44, unit: "g" },
+    mw: { value: 58.44, unit: "g/mol" },
+    volume: { value: 1, unit: "L" },
+  });
+  check(
+    "Molarity: 58.44 g, MW 58.44 g/mol, 1 L → 1 M",
+    "c = m / (MW × V) = 58.44 / (58.44 × 1) = 1 mol/L",
+    1,
+    r.molarityMolPerL,
+    1e-12
+  );
+}
+
+{
+  const r = molaritySolve({
+    mw: { value: 58.44, unit: "g/mol" },
+    volume: { value: 1, unit: "L" },
+    molarity: { value: 1, unit: "M" },
+  });
+  check(
+    "Mass from 1 M, MW 58.44, 1 L",
+    "m = c × V × MW = 1 × 1 × 58.44 = 58.44 g",
+    58.44,
+    r.massG,
+    1e-12
+  );
+}
+
+{
+  const r = molaritySolve({
+    mass: { value: 10, unit: "mg" },
+    mw: { value: 50, unit: "kDa" },
+    volume: { value: 1, unit: "mL" },
+  });
+  // 10 mg = 0.01 g; MW = 50000 g/mol; V = 0.001 L
+  // c = 0.01 / (50000 × 0.001) = 0.0002 M = 0.2 mM
+  check(
+    "Molarity: 10 mg of 50 kDa protein in 1 mL",
+    "c = 0.010 g / (50000 g·mol⁻¹ × 0.001 L) = 2×10⁻⁴ mol/L = 0.2 mM",
+    0.0002,
+    r.molarityMolPerL,
+    1e-15
+  );
+}
+
+{
+  const r = molaritySolve({
+    mass: { value: 58.44, unit: "g" },
+    mw: { value: 58.44, unit: "g/mol" },
+    molarity: { value: 1, unit: "M" },
+  });
+  check(
+    "Volume from 58.44 g, MW 58.44, 1 M",
+    "V = m / (MW × c) = 58.44 / (58.44 × 1) = 1 L",
+    1,
+    r.volumeL,
+    1e-12
+  );
+}
+
+{
+  const r = molaritySolve({
+    mass: { value: 58.44, unit: "g" },
+    volume: { value: 1, unit: "L" },
+    molarity: { value: 1, unit: "M" },
+  });
+  check(
+    "MW from 58.44 g in 1 L at 1 M",
+    "MW = m / (c × V) = 58.44 / 1 = 58.44 g/mol",
+    58.44,
+    r.mwGPerMol,
+    1e-12
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tm — Wallace 2+4
+// ---------------------------------------------------------------------------
+{
+  const r = tmWallace("ACGTTGCAATGCCGTA");
+  check(
+    "Wallace Tm of ACGTTGCAATGCCGTA",
+    "Biopython Bio.SeqUtils.MeltingTemp.Tm_Wallace example (Thein & Wallace 1986 rule): Tm = 2(A+T)+4(G+C) = 48.0 °C",
+    48,
+    r.tmC,
+    1e-12
+  );
+}
+
+{
+  const r = tmWallace("ATGCATGC");
+  check(
+    "Wallace Tm of ATGCATGC (8 nt, 4 AT + 4 GC)",
+    "Derived from Tm = 2(A+T)+4(G+C) = 2×4 + 4×4 = 24 °C",
+    24,
+    r.tmC,
+    0
+  );
+}
+
+{
+  const r = tmWallace("AAAAAAAAAA");
+  check(
+    "Wallace Tm of A₁₀",
+    "Derived: 2×10 + 4×0 = 20 °C",
+    20,
+    r.tmC,
+    0
+  );
+}
+
+{
+  const r = tmWallace("GGGGGGGGGG");
+  check(
+    "Wallace Tm of G₁₀",
+    "Derived: 2×0 + 4×10 = 40 °C",
+    40,
+    r.tmC,
+    0
+  );
+}
+
+{
+  const r = tmWallace("acgt tgca");
+  check(
+    "Wallace Tm ignores whitespace and case",
+    "Derived: ACGT TGCA → 4 AT + 4 GC (wait: A,C,G,T,T,G,C,A = 2A 2T 2G 2C) → 2×4 + 4×4 = 24 °C",
+    24,
+    r.tmC,
+    0
+  );
+}
+
+expectThrow(
+  "Wallace Tm rejects ambiguous bases",
+  "Site policy: do not silently assume a value for N / IUPAC ambiguity",
+  () => tmWallace("ACGTN"),
+  "ambiguous"
+);
+
+// ---------------------------------------------------------------------------
+// Tm — SantaLucia 1998, fully worked hexamer CGTTGA
+// ---------------------------------------------------------------------------
+{
+  // Stacks: CG, GT, TT, TG, GA
+  // CG/GC  −10.6 / −27.2
+  // GT/CA   −8.4 / −22.4
+  // TT/AA = AA/TT −7.9 / −22.2
+  // TG/AC = CA/GT −8.5 / −22.7
+  // GA/CT   −8.2 / −22.2
+  // Init 5′ C (G·C): +0.1 / −2.8
+  // Init 3′ A (A·T): +2.3 / +4.1
+  // Not self-complementary (revcomp = TCAACG)
+  // ΔH = −10.6−8.4−7.9−8.5−8.2 + 0.1 + 2.3 = −41.2 kcal/mol
+  // ΔS(1 M) = −27.2−22.4−22.2−22.7−22.2 −2.8 + 4.1 = −115.4 cal·K⁻¹·mol⁻¹
+  // At 1 M Na+, salt term = 0.368 × 5 × ln(1) = 0
+  // Ct = 1×10⁻⁴ M, x = 4, ln(Ct/x) = ln(2.5×10⁻⁵)
+  // Tm = ΔH_cal / (ΔS + R ln(Ct/x)) − 273.15
+  const dH_cal = -41200;
+  const dS = -115.4;
+  const lnTerm = Math.log(1e-4 / 4);
+  const tmExpected = dH_cal / (dS + R_CAL * lnTerm) - 273.15;
+
+  const r = tmSantaLucia1998("CGTTGA", { ctMolPerL: 1e-4, sodiumMolPerL: 1 });
+  check(
+    "SantaLucia 1998 ΔH° of CGTTGA (stacks + initiation)",
+    "Worked from SantaLucia 1998 Table 2 (the hexamer used in Fig. 1 of that paper): CG+GT+TT+TG+GA + init G·C + init A·T = −41.2 kcal/mol",
+    -41.2,
+    r.dH_kcal,
+    1e-12
+  );
+  check(
+    "SantaLucia 1998 ΔS°(1 M) of CGTTGA",
+    "Worked from Table 2: −27.2−22.4−22.2−22.7−22.2 −2.8 + 4.1 = −115.4 cal·K⁻¹·mol⁻¹",
+    -115.4,
+    r.dS_1M,
+    1e-12
+  );
+  check(
+    "SantaLucia 1998 Tm of CGTTGA at 1 M Na+, Ct = 100 µM",
+    "Worked: Tm = −41200 / (−115.4 + 1.9872×ln(2.5×10⁻⁵)) − 273.15 °C",
+    tmExpected,
+    r.tmC,
+    1e-9,
+    `hand-worked Tm = ${tmExpected.toFixed(6)} °C`
+  );
+  check(
+    "CGTTGA is not self-complementary; x = 4",
+    "Reverse complement of CGTTGA is TCAACG",
+    4,
+    r.x,
+    0
+  );
+}
+
+{
+  // Salt correction at 50 mM Na+ for the same oligo: N = 5
+  // ΔS_salt = −115.4 + 0.368 × 5 × ln(0.05)
+  const dH_cal = -41200;
+  const dS_salt = -115.4 + 0.368 * 5 * Math.log(0.05);
+  const lnTerm = Math.log(2.5e-7 / 4); // Ct = 0.25 µM = 2.5e-7 M (a typical default)
+  const tmExpected = dH_cal / (dS_salt + R_CAL * lnTerm) - 273.15;
+  const r = tmSantaLucia1998("CGTTGA", {
+    ctMolPerL: 2.5e-7,
+    sodiumMolPerL: 0.05,
+  });
+  check(
+    "SantaLucia 1998 salt-corrected Tm of CGTTGA at 50 mM Na+, Ct = 0.25 µM",
+    "SantaLucia 1998 Eq. 8: ΔS([Na+]) = ΔS(1 M) + 0.368×N×ln[Na+], N = L−1 = 5, then Tm = ΔH / (ΔS + R ln(Ct/4)) − 273.15",
+    tmExpected,
+    r.tmC,
+    1e-9,
+    `hand-worked Tm = ${tmExpected.toFixed(6)} °C; ΔS_salt = ${dS_salt.toFixed(6)}`
+  );
+}
+
+{
+  // Self-complementary oligo: GCATGC (revcomp = GCATGC). x = 1, symmetry ΔS = −1.4
+  // Stacks: GC, CA, AT, TG, GC
+  // GC/CG −9.8 / −24.4
+  // CA/GT −8.5 / −22.7
+  // AT/TA −7.2 / −20.4
+  // TG/AC = CA/GT −8.5 / −22.7
+  // GC/CG −9.8 / −24.4
+  // Init 5′ G and 3′ C: two G·C initiations: 0.1+0.1 / −2.8−2.8
+  // Symmetry: 0 / −1.4
+  // ΔH = −9.8−8.5−7.2−8.5−9.8 + 0.2 = −43.6 kcal/mol
+  // ΔS(1 M) = −24.4−22.7−20.4−22.7−24.4 −5.6 −1.4 = −121.6 cal·K⁻¹·mol⁻¹
+  const dH = -9.8 - 8.5 - 7.2 - 8.5 - 9.8 + 0.2;
+  const dS = -24.4 - 22.7 - 20.4 - 22.7 - 24.4 - 5.6 - 1.4;
+  check(
+    "Hand-sum ΔH° of self-complementary GCATGC",
+    "SantaLucia 1998 Table 2: five stacks + two G·C initiations + symmetry ΔH = 0 → −43.6 kcal/mol",
+    -43.6,
+    dH,
+    1e-12
+  );
+  const r = tmSantaLucia1998("GCATGC", { ctMolPerL: 1e-4, sodiumMolPerL: 1 });
+  check(
+    "SantaLucia 1998 flags GCATGC as self-complementary (x = 1)",
+    "Sequence equals its reverse complement; SantaLucia 1998 uses x = 1 and ΔS_sym = −1.4 cal·K⁻¹·mol⁻¹",
+    1,
+    r.x,
+    0
+  );
+  check(
+    "SantaLucia 1998 ΔH° of GCATGC",
+    "Worked from Table 2 as above",
+    -43.6,
+    r.dH_kcal,
+    1e-12
+  );
+  check(
+    "SantaLucia 1998 ΔS°(1 M) of GCATGC including symmetry",
+    "Worked: stack sum −114.6 + init −5.6 + symmetry −1.4 = −121.6 cal·K⁻¹·mol⁻¹",
+    -121.6,
+    r.dS_1M,
+    1e-12
+  );
+  const tmExpected = (-43.6 * 1000) / (-121.6 + R_CAL * Math.log(1e-4 / 1)) - 273.15;
+  check(
+    "SantaLucia 1998 Tm of GCATGC at 1 M Na+, Ct = 100 µM",
+    "Worked: Tm = −43600 / (−121.6 + 1.9872×ln(1×10⁻⁴)) − 273.15 °C",
+    tmExpected,
+    r.tmC,
+    1e-9
+  );
+}
+
+{
+  // A 20-nt mixed primer used on OpenWetWare (values there are not used as
+  // expected Tm because their salt/Ct were not stated). We still check a
+  // fully worked 20-mer: AGAGAGAGAGAGAGAGAGAG
+  // 10 × AG + 9 × GA, ends A and G.
+  // AG/TC = CT/GA: −7.8 / −21.0  (10 of these)
+  // GA/CT: −8.2 / −22.2           (9 of these)
+  // Init A·T 2.3 / 4.1 + init G·C 0.1 / −2.8
+  // ΔH = 10×(−7.8) + 9×(−8.2) + 2.4 = −78 − 73.8 + 2.4 = −149.4
+  // ΔS = 10×(−21.0) + 9×(−22.2) + 4.1 − 2.8 = −210 − 199.8 + 1.3 = −408.5
+  const r = tmSantaLucia1998("AGAGAGAGAGAGAGAGAGAG", {
+    ctMolPerL: 1e-4,
+    sodiumMolPerL: 1,
+  });
+  check(
+    "SantaLucia 1998 ΔH° of (AG)₁₀",
+    "Worked from Table 2: 10×AG + 9×GA + init A·T + init G·C = −149.4 kcal/mol",
+    -149.4,
+    r.dH_kcal,
+    1e-12
+  );
+  check(
+    "SantaLucia 1998 ΔS°(1 M) of (AG)₁₀",
+    "Worked: 10×(−21.0) + 9×(−22.2) + 4.1 + (−2.8) = −408.5 cal·K⁻¹·mol⁻¹",
+    -408.5,
+    r.dS_1M,
+    1e-12
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Summary
+// ---------------------------------------------------------------------------
+const failed = results.filter((r) => !r.pass);
+const passed = results.filter((r) => r.pass);
+console.log("\n────────────────────────────────────────");
+console.log(`Passed ${passed.length} / ${results.length}`);
+if (failed.length) {
+  console.log(`FAILED ${failed.length}:`);
+  for (const f of failed) {
+    console.log(`  - ${f.example}`);
+  }
+  process.exit(1);
+}
+console.log("All checks passed.");
+
+// Machine-readable table for the report
+const rows = results.map((r) => ({
+  example: r.example,
+  source: r.source,
+  expected: r.expected,
+  got: r.got,
+  pass: r.pass ? "pass" : "fail",
+}));
+const { writeFileSync } = await import("node:fs");
+writeFileSync(
+  new URL("./last-results.json", import.meta.url),
+  JSON.stringify({ passed: passed.length, total: results.length, rows }, null, 2)
+);

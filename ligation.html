@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ligation calculator — moltools</title>
+  <meta name="description" content="Insert:vector molar ratio, insert mass, and DNA volumes for a ligation.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Calculators">
+      <a href="ligation.html" aria-current="page">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html">Molarity</a>
+      <a href="dsdna.html">dsDNA</a>
+      <a href="tm.html">Tm</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Ligation calculator</h1>
+    <p class="lead">DNA amounts and volumes only. Enzyme units, buffer, water, and incubation are left to you.</p>
+
+    <div class="formula">
+      insert mass (ng) = vector mass (ng) × (insert bp / vector bp) × ratio<br>
+      moles = mass (g) / (length (bp) × 650 g·mol<sup>−1</sup>·bp<sup>−1</sup>)<br>
+      volume (µL) = mass (ng) / concentration (ng/µL)
+    </div>
+    <p class="note">Ratio is insert:vector (3 means three insert molecules per vector molecule). The 650 g·mol<sup>−1</sup>·bp<sup>−1</sup> factor cancels when converting a molar ratio into a mass ratio, so insert mass does not depend on that constant; reported femtomoles do.</p>
+
+    <form id="form" class="panel grid" novalidate>
+      <div class="grid grid-2">
+        <label>Vector length
+          <span class="field-row">
+            <input type="number" id="vector-length" name="vector-length" inputmode="decimal" min="0" step="any" value="4000" required>
+            <select id="vector-length-unit" class="unit" aria-label="Vector length unit">
+              <option value="bp" selected>bp</option>
+              <option value="kb">kb</option>
+            </select>
+          </span>
+        </label>
+        <label>Insert length
+          <span class="field-row">
+            <input type="number" id="insert-length" name="insert-length" inputmode="decimal" min="0" step="any" value="1000" required>
+            <select id="insert-length-unit" class="unit" aria-label="Insert length unit">
+              <option value="bp" selected>bp</option>
+              <option value="kb">kb</option>
+            </select>
+          </span>
+        </label>
+      </div>
+
+      <label>Vector mass
+        <span class="field-row">
+          <input type="number" id="vector-mass" name="vector-mass" inputmode="decimal" min="0" step="any" value="50" required>
+          <select id="vector-mass-unit" class="unit" aria-label="Vector mass unit">
+            <option value="ng" selected>ng</option>
+            <option value="ug">µg</option>
+          </select>
+        </span>
+        <span class="hint">NEB’s T4 DNA Ligase notes suggest about 20–30 fmol of vector. That is guidance, not a hidden default.</span>
+      </label>
+
+      <fieldset>
+        <legend>Insert:vector molar ratio</legend>
+        <div class="radios">
+          <label><input type="radio" name="ratio-mode" value="1" > 1:1</label>
+          <label><input type="radio" name="ratio-mode" value="3" checked> 3:1</label>
+          <label><input type="radio" name="ratio-mode" value="5"> 5:1</label>
+          <label><input type="radio" name="ratio-mode" value="custom"> Custom</label>
+        </div>
+        <label class="hint" style="margin-top:0.5rem">Custom ratio (insert per vector)
+          <input type="number" id="ratio-custom" name="ratio-custom" inputmode="decimal" min="0" step="any" value="3" disabled>
+        </label>
+      </fieldset>
+
+      <div class="grid grid-2">
+        <label>Vector stock concentration <span class="hint">(optional, for volume)</span>
+          <span class="field-row">
+            <input type="number" id="vector-conc" name="vector-conc" inputmode="decimal" min="0" step="any" placeholder="e.g. 50">
+            <span class="unit" style="flex:0 0 auto;align-self:center">ng/µL</span>
+          </span>
+        </label>
+        <label>Insert stock concentration <span class="hint">(optional, for volume)</span>
+          <span class="field-row">
+            <input type="number" id="insert-conc" name="insert-conc" inputmode="decimal" min="0" step="any" placeholder="e.g. 25">
+            <span class="unit" style="flex:0 0 auto;align-self:center">ng/µL</span>
+          </span>
+        </label>
+      </div>
+
+      <label>Optional ligation volume <span class="hint">(to compare total DNA concentration with NEB’s 1–10 ng/µL guidance; not used to invent a recipe)</span>
+        <span class="field-row">
+          <input type="number" id="rxn-vol" name="rxn-vol" inputmode="decimal" min="0" step="any" placeholder="e.g. 20">
+          <span class="unit" style="flex:0 0 auto;align-self:center">µL</span>
+        </span>
+      </label>
+    </form>
+
+    <div id="error" class="warn" hidden></div>
+    <div id="results" class="results" hidden></div>
+
+    <section class="source">
+      <h2>Sources</h2>
+      <ul>
+        <li>New England Biolabs, <a href="https://www.neb.com/en/protocols/dna-ligation-with-t4-dna-ligase-m0202">Ligation Protocol with T4 DNA Ligase (NEB #M0202)</a>. Worked example: 50 ng of a 4 kb vector (reported as 0.020 pmol) with a 1 kb insert at a 1:3 vector:insert ratio requires 37.5 ng insert (reported as 0.060 pmol). NEB recommends roughly 20–30 fmol of vector, insert:vector molar ratios between 1:1 and 1:10 for single insertions (up to 1:20 for short adaptors), and a combined vector + insert concentration of 1–10 ng/µL.</li>
+        <li>New England Biolabs, <a href="https://www.neb.com/en/faqs/how-to-calculate-the-molarity-of-ends">How to calculate the molarity of ends?</a> Same mass formula, with a 50 ng / 5 kb vector + 1 kb insert at 3:1 → 30 ng insert, and MW = bp × 650 daltons.</li>
+        <li>New England Biolabs, <a href="https://www.neb.com/en/tools-and-resources/usage-guidelines/nucleic-acid-data">Nucleic Acid Data</a>: “MW of a double-stranded DNA molecule = (# of base pairs) × (650 daltons/base pair).” See the dsDNA page for the 650 vs 617.96 vs 660 note.</li>
+        <li>NEBioCalculator ligation module (tutorial): starting suggestion of a 1:3 vector:insert ratio, increased when the insert is much shorter than the vector.</li>
+      </ul>
+    </section>
+
+  </main>
+  <footer>
+    <p>Calculators only — no wet-lab protocols. Formula sources are listed on each page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/ligation-page.js"></script>
+</body>
+</html>

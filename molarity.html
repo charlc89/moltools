@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Molarity calculator — moltools</title>
+  <meta name="description" content="Interconvert mass, molecular weight, volume, and molarity.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="mark" href="index.html">moltools</a>
+    <nav aria-label="Calculators">
+      <a href="ligation.html">Ligation</a>
+      <a href="dilution.html">Dilution</a>
+      <a href="molarity.html" aria-current="page">Molarity</a>
+      <a href="dsdna.html">dsDNA</a>
+      <a href="tm.html">Tm</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Molarity calculator</h1>
+    <p class="lead">Fill any three of the four quantities. The fourth is solved. Units are converted explicitly before the arithmetic.</p>
+
+    <div class="formula">
+      moles n = mass (g) / MW (g·mol<sup>−1</sup>)<br>
+      molarity c (mol·L<sup>−1</sup>) = n / volume (L)<br>
+      mass (g) = c × volume (L) × MW
+    </div>
+
+    <form id="form" class="panel grid" novalidate>
+      <p class="hint">Leave exactly one field blank (the value you want). Units on a blank row still apply to the result.</p>
+      <label>Mass
+        <span class="field-row">
+          <input type="number" id="mass" name="mass" inputmode="decimal" min="0" step="any" value="58.44">
+          <select id="mass-unit" class="unit" aria-label="Mass unit">
+            <option value="g" selected>g</option>
+            <option value="mg">mg</option>
+            <option value="ug">µg</option>
+            <option value="ng">ng</option>
+            <option value="pg">pg</option>
+          </select>
+        </span>
+      </label>
+      <label>Molecular weight
+        <span class="field-row">
+          <input type="number" id="mw" name="mw" inputmode="decimal" min="0" step="any" value="58.44">
+          <select id="mw-unit" class="unit" aria-label="MW unit">
+            <option value="g/mol" selected>g/mol</option>
+            <option value="Da">Da</option>
+            <option value="kDa">kDa</option>
+          </select>
+        </span>
+        <span class="hint">Da is treated as g/mol (numerically equal on a per-molecule basis).</span>
+      </label>
+      <label>Volume
+        <span class="field-row">
+          <input type="number" id="volume" name="volume" inputmode="decimal" min="0" step="any" value="1">
+          <select id="volume-unit" class="unit" aria-label="Volume unit">
+            <option value="L" selected>L</option>
+            <option value="mL">mL</option>
+            <option value="uL">µL</option>
+            <option value="nL">nL</option>
+          </select>
+        </span>
+      </label>
+      <label>Molarity
+        <span class="field-row">
+          <input type="number" id="molarity" name="molarity" inputmode="decimal" min="0" step="any" placeholder="leave blank to solve">
+          <select id="molarity-unit" class="unit" aria-label="Molarity unit">
+            <option value="M" selected>M</option>
+            <option value="mM">mM</option>
+            <option value="uM">µM</option>
+            <option value="nM">nM</option>
+            <option value="pM">pM</option>
+          </select>
+        </span>
+      </label>
+    </form>
+
+    <div id="error" class="warn" hidden></div>
+    <div id="results" class="results" hidden></div>
+
+    <section class="source">
+      <h2>Sources</h2>
+      <ul>
+        <li>Definition of molarity: c = n / V, with n = m / M, from the SI quantities amount of substance, mass, and volume. No empirical constant is assumed beyond the unit conversions shown above (1 mg = 10<sup>−3</sup> g, 1 kDa = 10<sup>3</sup> g·mol<sup>−1</sup>, 1 mL = 10<sup>−3</sup> L, 1 mM = 10<sup>−3</sup> mol·L<sup>−1</sup>, and so on).</li>
+      </ul>
+    </section>
+
+  </main>
+  <footer>
+    <p>Calculators only — no wet-lab protocols. Formula sources are listed on each page.</p>
+    <p><a href="https://github.com/charlc89/moltools">github.com/charlc89/moltools</a> · © Wai Fong Chan</p>
+  </footer>
+  <script type="module" src="js/molarity-page.js"></script>
+</body>
+</html>

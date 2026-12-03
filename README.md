@@ -1,0 +1,75 @@
+# moltools
+
+Molecular biology lab calculators. Static HTML, CSS, and JavaScript, served from the repository root.
+
+**Site:** https://charlc89.github.io/moltools/  
+**Repository:** https://github.com/charlc89/moltools
+
+Each calculator shows its formula, the inputs, and the substitution with the current numbers. The pages report DNA amounts, concentrations, volumes, and melting temperatures. They do not publish wet-lab protocols.
+
+## Calculators
+
+| Page | What it computes |
+| --- | --- |
+| [Ligation](https://charlc89.github.io/moltools/ligation.html) | Insert mass and pipette volumes from vector mass, lengths, and an insert:vector molar ratio |
+| [Dilution](https://charlc89.github.io/moltools/dilution.html) | Stock and diluent volumes from C₁V₁ = C₂V₂ |
+| [Molarity](https://charlc89.github.io/moltools/molarity.html) | Interconversion of mass, molecular weight, volume, and molarity |
+| [dsDNA mass / moles](https://charlc89.github.io/moltools/dsdna.html) | Mass ↔ moles for double-stranded DNA, using 650 g·mol⁻¹·bp⁻¹ |
+| [Melting temperature](https://charlc89.github.io/moltools/tm.html) | Wallace 2+4 and SantaLucia 1998, reported as two separate methods |
+
+This is a project GitHub Pages site, so the base path is `/moltools/`. Links and assets are relative to each page (all HTML files sit at the repository root).
+
+## Formula sources
+
+Do not treat these notes as a substitute for the cited pages. Each calculator page also lists the sources in place.
+
+**Ligation.**  
+Insert mass (ng) = vector mass (ng) × (insert bp / vector bp) × (insert:vector molar ratio).  
+Moles = mass (g) / (bp × 650 g·mol⁻¹·bp⁻¹).  
+Volume (µL) = mass (ng) / concentration (ng/µL).
+
+- New England Biolabs, [Ligation Protocol with T4 DNA Ligase (NEB #M0202)](https://www.neb.com/en/protocols/dna-ligation-with-t4-dna-ligase-m0202). Example: 50 ng of a 4 kb vector with a 1 kb insert at 1:3 vector:insert → 37.5 ng insert. Guidance (not a hidden default): about 20–30 fmol of vector, insert:vector ratios 1:1 to 1:10 for single insertions, combined DNA 1–10 ng/µL.
+- New England Biolabs, [How to calculate the molarity of ends?](https://www.neb.com/en/faqs/how-to-calculate-the-molarity-of-ends). Example: 50 ng of a 5 kb vector, 1 kb insert, 3:1 → 30 ng insert.
+
+The calculator reports DNA masses, moles, and volumes only. It does not invent enzyme or buffer volumes.
+
+**Dilution.**  
+C₁V₁ = C₂V₂; V₁ = (C₂ × V₂) / C₁; V_diluent = V₂ − V₁. Standard conservation of solute. C₁ and C₂ must share a unit, as must the volumes.
+
+**Molarity.**  
+n = m / M; c = n / V; m = c × V × M. Unit conversions are explicit (mg, µg, kDa, mL, µL, mM, µM, and so on). Da is treated as numerically equal to g/mol.
+
+**dsDNA mass / moles.**  
+MW = length (bp) × 650 g·mol⁻¹·bp⁻¹.  
+This is the constant stated on New England Biolabs, [Nucleic Acid Data](https://www.neb.com/en/tools-and-resources/usage-guidelines/nucleic-acid-data): “MW of a double-stranded DNA molecule = (# of base pairs) × (650 daltons/base pair).” The same page also gives 617.96 g/mol as the average molecular weight of a base pair excluding the water lost in polymerization, and its tabulated µg ↔ pmol examples (for example 1 pmol of 1000 bp DNA = 0.66 µg) are consistent with 660 Da/bp. This site follows the written 650 formula and does not switch to 660. Linear dsDNA moles of ends = 2 × moles of molecules. N_A = 6.02214076×10²³ mol⁻¹ (SI exact, 2019).
+
+**Melting temperature — two methods, never mixed.**
+
+1. *Wallace 2+4* (short oligos): Tm (°C) = 2(A+T) + 4(G+C). Thein, S. L. & Wallace, R. B. (1986), in *Human Genetic Diseases: A Practical Approach*, pp. 33–50. No salt or concentration term. Commonly applied to oligos of about 14 nt or shorter.
+2. *SantaLucia 1998 nearest-neighbour:* unified ΔH° / ΔS° parameters in 1 M NaCl (SantaLucia, J., Jr. (1998) *Proc. Natl Acad. Sci. USA* 95:1460–1465, Table 2), initiation at each terminus, symmetry term if the oligo is self-complementary, salt correction ΔS°([Na⁺]) = ΔS°(1 M) + 0.368 × N × ln[Na⁺] with N = length − 1 (Eq. 8), and  
+   Tm (°C) = ΔH° / (ΔS° + R ln(C_t / x)) − 273.15,  
+   with R = 1.9872 cal·K⁻¹·mol⁻¹ (SantaLucia & Hicks, 2004, *Annu. Rev. Biophys. Biomol. Struct.* 33:415–440) and x = 4 (non-self-complementary) or 1 (self-complementary). C_t is total strand concentration. Defaults shown on the page, and changeable, are C_t = 250 nM and [Na⁺] = 50 mM. Magnesium is not modelled.
+
+## Verification
+
+Calculation lives in [`js/calc.js`](js/calc.js). The site and the tests import the same module so the arithmetic cannot drift.
+
+```bash
+node test/verify.mjs
+```
+
+The script exits non-zero if any case fails. Cases include NEB protocol and FAQ worked examples, exact rearrangements of the cited formulae, the Biopython `Tm_Wallace` example `ACGTTGCAATGCCGTA` → 48 °C, and fully expanded SantaLucia 1998 arithmetic for CGTTGA and the self-complementary hexamer GCATGC.
+
+## Local preview
+
+All pages are static. From the parent of this directory, so that the path prefix matches Pages:
+
+```bash
+python3 -m http.server 8080 --directory ..
+```
+
+Then open http://localhost:8080/moltools/ (if this folder is named `moltools`).
+
+## License
+
+MIT, Copyright © 2026 Wai Fong Chan.
