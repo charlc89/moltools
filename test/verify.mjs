@@ -3297,6 +3297,134 @@ expectThrow(
 
 
 // ---------------------------------------------------------------------------
+// Published protocol from the attached document (XTT TROP2 ADC)
+// ---------------------------------------------------------------------------
+
+function loadPublishedProtocol(filename) {
+  return JSON.parse(
+    readFileSync(new URL(`../data/protocols/${filename}`, import.meta.url), "utf8")
+  );
+}
+
+function publishedProtocolSteps(protocol) {
+  if (Array.isArray(protocol.sections) && protocol.sections.length) {
+    const steps = [];
+    for (const section of protocol.sections) {
+      for (const step of section.steps || []) {
+        const text = typeof step === "string" ? step : step && step.text;
+        if (text) steps.push(text);
+      }
+    }
+    return steps;
+  }
+  return protocol.steps || [];
+}
+
+{
+  const protocol = loadPublishedProtocol("xtt-trop2-adc.json");
+  const steps = publishedProtocolSteps(protocol);
+  const page = readFileSync(new URL("../protocols.html", import.meta.url), "utf8");
+  const articleStart = page.indexOf('id="protocol-p-xtt-trop2-adc"');
+  const postedList = page.indexOf('id="posted-protocol-list"');
+  const layout = protocol.sections[0].steps[2].layout;
+  const cells = layout.rows.flat();
+  const row2 = layout.rows[2].map((c) => c.text);
+  const items = protocolNavItems([protocol]);
+
+  check(
+    "Published XTT TROP2 ADC: identity, title, and no source citation",
+    "data/protocols/xtt-trop2-adc.json, id p-xtt-trop2-adc, as written in the attached document",
+    0,
+    flag(
+      protocol.id === "p-xtt-trop2-adc" &&
+        protocol.title === "XTT TROP2 ADC" &&
+        protocol.source == null &&
+        protocol.materials.length === 0 &&
+        protocol.notes == null &&
+        protocolArticleId(protocol) === "protocol-p-xtt-trop2-adc"
+    ),
+    0
+  );
+  check(
+    "Published XTT TROP2 ADC: two day sections with five steps each, numbering restarting at 1",
+    "Day 0 Cell seeding and Day 3 Add XTT Assay Buffer, headings as written",
+    2,
+    protocol.sections.length === 2 &&
+      protocol.sections[0].heading === "Day 0 (Morning 24/11/26 11:30 AM): Cell seeding" &&
+      protocol.sections[0].steps.length === 5 &&
+      protocol.sections[1].heading === "Day 3 (Morning 27/11/26 11:00 AM): Add XTT Assay Buffer" &&
+      protocol.sections[1].steps.length === 5
+      ? 2
+      : protocol.sections.length,
+    0
+  );
+  check(
+    "Published XTT TROP2 ADC: ten step texts match the document wording and units",
+    "Units and order kept as written (uM, uL, ul, 37C, 1.8x10^5, 1000X PMS); no rewritten steps",
+    10,
+    steps.length === 10 &&
+      steps[0] === "Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)" &&
+      steps[1] === "Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total." &&
+      steps[2] === "Seed 50ul of the cells according to the following layout:" &&
+      steps[3] === "Add 50ul Sacituzumab govitecan diluent into each well." &&
+      steps[4] === "For Veh and Untr, add 50ul medium. For DMSO, add 50ul 20% DMSO." &&
+      steps[5] === "Thaw the XTT solution and add 1000X PMS." &&
+      steps[6] === "Remove the medium." &&
+      steps[7] === "Add 100ul XTT solution." &&
+      steps[8] === "Incubate 4 hours at 37C incubator." &&
+      steps[9] === "Read the plate at 450nm."
+      ? 10
+      : steps.length,
+    0
+  );
+  check(
+    "Published XTT TROP2 ADC: plate layout is 8×12 with the document’s well labels",
+    "PBS border; row of blank/Untr./DMSO; four rows Veh. through 10uM; a row of blanks; no added A–H or 1–12 headers",
+    96,
+    layout.rows.length === 8 &&
+      layout.rows.every((row) => row.length === 12) &&
+      cells.length === 96 &&
+      cells.filter((c) => c.text === "PBS").length === 38 &&
+      cells.filter((c) => c.text === "blank").length === 14 &&
+      cells.filter((c) => c.text === "Untr.").length === 3 &&
+      cells.filter((c) => c.text === "DMSO").length === 3 &&
+      cells.filter((c) => c.text === "Veh.").length === 4 &&
+      JSON.stringify(row2) === JSON.stringify(["PBS", "Veh.", "1.5nM", "4.6nM", "14nM", "41nM", "123nM", "370nM", "1.11uM", "3.33uM", "10uM", "PBS"]) &&
+      JSON.stringify(layout.rows[2]) === JSON.stringify(layout.rows[3]) &&
+      JSON.stringify(layout.rows[2]) === JSON.stringify(layout.rows[4]) &&
+      JSON.stringify(layout.rows[2]) === JSON.stringify(layout.rows[5]) &&
+      cells.filter((c) => c.text === "PBS").every((c) => c.fill === "404040" && c.color === "FFFFFF")
+      ? 96
+      : cells.length,
+    0
+  );
+  check(
+    "Published XTT TROP2 ADC: public article and nav are static and outside the localStorage list",
+    "protocols.html article id protocol-p-xtt-trop2-adc precedes #posted-protocol-list; wording and layout labels appear in the HTML",
+    0,
+    flag(
+      articleStart > 0 &&
+        postedList > articleStart &&
+        page.includes('href="#protocol-p-xtt-trop2-adc"') &&
+        page.includes("XTT TROP2 ADC") &&
+        page.includes("User-supplied protocol from the attached document. Not a cited published source.") &&
+        page.includes("Day 0 (Morning 24/11/26 11:30 AM): Cell seeding") &&
+        page.includes("Day 3 (Morning 27/11/26 11:00 AM): Add XTT Assay Buffer") &&
+        page.includes("Start with 400uL.(25.6ul stock + 374.4ul medium)") &&
+        page.includes("1.8x10^5 cells in total.") &&
+        page.includes("Incubate 4 hours at 37C incubator.") &&
+        page.includes(">Untr.<") &&
+        page.includes(">1.11uM<") &&
+        page.includes(">10uM<") &&
+        items.length === 1 &&
+        items[0].label === "XTT TROP2 ADC" &&
+        items[0].href === "#protocol-p-xtt-trop2-adc"
+    ),
+    0
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.pass);

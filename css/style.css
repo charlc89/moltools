@@ -820,6 +820,37 @@ table.stacks th {
   margin: 0.25rem 0;
 }
 
+.protocol-day {
+  font-weight: 700;
+  margin: 0.7rem 0 0.2rem;
+}
+
+.protocol-layout-wrap {
+  overflow-x: auto;
+  margin: 0.45rem 0 0.15rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.protocol-plate-layout {
+  border-collapse: collapse;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  width: max-content;
+}
+
+.protocol-plate-layout td {
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.25rem;
+  text-align: center;
+  vertical-align: middle;
+  min-width: 2.55rem;
+}
+
+.protocol-plate-layout td.plate-pbs {
+  background: #404040;
+  color: #ffffff;
+}
+
 .protocol-list:not([data-protocols="empty"]) {
   background: var(--bg-raised);
   border: 1px solid var(--line);

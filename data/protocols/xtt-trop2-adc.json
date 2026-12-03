@@ -1,0 +1,443 @@
+{
+  "id": "p-xtt-trop2-adc",
+  "title": "XTT TROP2 ADC",
+  "origin": "user-supplied-document",
+  "originLabel": "User-supplied protocol from the attached document. Not a cited published source.",
+  "source": null,
+  "materials": [],
+  "notes": null,
+  "steps": [
+    "Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)",
+    "Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total.",
+    "Seed 50ul of the cells according to the following layout:",
+    "Add 50ul Sacituzumab govitecan diluent into each well.",
+    "For Veh and Untr, add 50ul medium. For DMSO, add 50ul 20% DMSO.",
+    "Thaw the XTT solution and add 1000X PMS.",
+    "Remove the medium.",
+    "Add 100ul XTT solution.",
+    "Incubate 4 hours at 37C incubator.",
+    "Read the plate at 450nm."
+  ],
+  "sections": [
+    {
+      "heading": "Day 0 (Morning 24/11/26 11:30 AM): Cell seeding",
+      "steps": [
+        {
+          "text": "Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)"
+        },
+        {
+          "text": "Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total."
+        },
+        {
+          "text": "Seed 50ul of the cells according to the following layout:",
+          "layout": {
+            "rows": [
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "Untr."
+                },
+                {
+                  "text": "Untr."
+                },
+                {
+                  "text": "Untr."
+                },
+                {
+                  "text": "DMSO"
+                },
+                {
+                  "text": "DMSO"
+                },
+                {
+                  "text": "DMSO"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "Veh."
+                },
+                {
+                  "text": "1.5nM"
+                },
+                {
+                  "text": "4.6nM"
+                },
+                {
+                  "text": "14nM"
+                },
+                {
+                  "text": "41nM"
+                },
+                {
+                  "text": "123nM"
+                },
+                {
+                  "text": "370nM"
+                },
+                {
+                  "text": "1.11uM"
+                },
+                {
+                  "text": "3.33uM"
+                },
+                {
+                  "text": "10uM"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "Veh."
+                },
+                {
+                  "text": "1.5nM"
+                },
+                {
+                  "text": "4.6nM"
+                },
+                {
+                  "text": "14nM"
+                },
+                {
+                  "text": "41nM"
+                },
+                {
+                  "text": "123nM"
+                },
+                {
+                  "text": "370nM"
+                },
+                {
+                  "text": "1.11uM"
+                },
+                {
+                  "text": "3.33uM"
+                },
+                {
+                  "text": "10uM"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "Veh."
+                },
+                {
+                  "text": "1.5nM"
+                },
+                {
+                  "text": "4.6nM"
+                },
+                {
+                  "text": "14nM"
+                },
+                {
+                  "text": "41nM"
+                },
+                {
+                  "text": "123nM"
+                },
+                {
+                  "text": "370nM"
+                },
+                {
+                  "text": "1.11uM"
+                },
+                {
+                  "text": "3.33uM"
+                },
+                {
+                  "text": "10uM"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "Veh."
+                },
+                {
+                  "text": "1.5nM"
+                },
+                {
+                  "text": "4.6nM"
+                },
+                {
+                  "text": "14nM"
+                },
+                {
+                  "text": "41nM"
+                },
+                {
+                  "text": "123nM"
+                },
+                {
+                  "text": "370nM"
+                },
+                {
+                  "text": "1.11uM"
+                },
+                {
+                  "text": "3.33uM"
+                },
+                {
+                  "text": "10uM"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "blank"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ],
+              [
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                },
+                {
+                  "text": "PBS",
+                  "fill": "404040",
+                  "color": "FFFFFF"
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "text": "Add 50ul Sacituzumab govitecan diluent into each well."
+        },
+        {
+          "text": "For Veh and Untr, add 50ul medium. For DMSO, add 50ul 20% DMSO."
+        }
+      ]
+    },
+    {
+      "heading": "Day 3 (Morning 27/11/26 11:00 AM): Add XTT Assay Buffer",
+      "steps": [
+        {
+          "text": "Thaw the XTT solution and add 1000X PMS."
+        },
+        {
+          "text": "Remove the medium."
+        },
+        {
+          "text": "Add 100ul XTT solution."
+        },
+        {
+          "text": "Incubate 4 hours at 37C incubator."
+        },
+        {
+          "text": "Read the plate at 450nm."
+        }
+      ]
+    }
+  ]
+}

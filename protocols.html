@@ -27,12 +27,14 @@
     <div class="protocols-layout">
       <nav class="protocol-nav" id="protocol-nav" aria-label="Protocols">
         <p class="protocol-nav-heading">Protocols</p>
-        <p class="protocol-nav-empty" id="protocol-nav-empty">No protocols yet</p>
-        <ol class="protocol-nav-list" id="protocol-nav-list" hidden></ol>
+        <p class="protocol-nav-empty" id="protocol-nav-empty" hidden>No protocols yet</p>
+        <ol class="protocol-nav-list" id="protocol-nav-list">
+          <li><a href="#protocol-p-xtt-trop2-adc">XTT TROP2 ADC</a></li>
+        </ol>
       </nav>
       <div class="protocols-body">
         <h1>Protocols</h1>
-        <p class="lead">Enter a protocol and post it to the list on this page. Posted protocols stay in this browser only. This page does not supply a protocol: title, source, materials, steps, and notes are whatever you enter.</p>
+        <p class="lead">Enter a protocol and post it to the list on this page. Posted protocols stay in this browser only. Title, source, materials, steps, and notes you enter are not invented by the page. The public list includes a user-supplied protocol from the attached document.</p>
 
         <form id="form" class="panel grid" novalidate>
           <label>Title <span class="hint">(required to post)</span>
@@ -102,12 +104,154 @@
 
         <section id="protocols" class="protocols-section">
           <h2>Posted protocols</h2>
-          <p>Use <strong>Post protocol</strong> to add an entry to this list. Public protocols will also appear here when they are supplied for the page; none have been supplied yet.</p>
-          <p class="hint">Posted protocols are stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a protocol to the public repository from the browser. Use Copy or Download if you want to send a locally posted protocol for the public page. This list is empty of sample protocols on purpose: no Gibson, ligation, or other wet-lab protocol has been filled in.</p>
-          <div id="protocol-list" class="protocol-list" data-protocols="empty">
-            <!-- Public protocols, when supplied, belong here as article.protocol with a stable id. None are shipped. -->
+          <p>Use <strong>Post protocol</strong> to add an entry of your own. The protocol below was supplied for this public page from the attached document. It is a user-supplied protocol, not a cited published source: wording, units, and order are as written. Local entries appear in addition to this list and stay in this browser only.</p>
+          <p class="hint">Posted protocols are stored only in this browser (localStorage). This is a static GitHub Pages site and cannot publish a protocol to the public repository from the browser. Use Copy or Download if you want to send a locally posted protocol for the public page. No sample protocol was invented for this page.</p>
+          <div id="protocol-list" class="protocol-list" data-protocols="present">
+            <!-- Public user-supplied protocols. Do not place these inside #posted-protocol-list; that list is for localStorage entries only. -->
+      <article class="protocol" id="protocol-p-xtt-trop2-adc" data-protocol-id="p-xtt-trop2-adc" tabindex="-1">
+        <h3>XTT TROP2 ADC</h3>
+        <p class="protocol-origin">User-supplied protocol from the attached document. Not a cited published source.</p>
+        <h4>Materials</h4>
+        <p class="protocol-materials-empty">No materials listed.</p>
+        <h4>Steps</h4>
+        <p class="protocol-day">Day 0 (Morning 24/11/26 11:30 AM): Cell seeding</p>
+        <ol class="protocol-steps">
+          <li>Prepare the Sacituzumab govitecan (62.5uM) 1:4 dilution series: starting from 4uM stock. Start with 400uL.(25.6ul stock + 374.4ul medium)</li>
+          <li>Prepare a master mix of cells at 60000 cells/mL. At least 3mL. 1.8x10^5 cells in total.</li>
+          <li>Seed 50ul of the cells according to the following layout:
+            <div class="protocol-layout-wrap">
+              <table class="protocol-plate-layout">
+                <tbody>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>Untr.</td>
+                    <td>Untr.</td>
+                    <td>Untr.</td>
+                    <td>DMSO</td>
+                    <td>DMSO</td>
+                    <td>DMSO</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td>Veh.</td>
+                    <td>1.5nM</td>
+                    <td>4.6nM</td>
+                    <td>14nM</td>
+                    <td>41nM</td>
+                    <td>123nM</td>
+                    <td>370nM</td>
+                    <td>1.11uM</td>
+                    <td>3.33uM</td>
+                    <td>10uM</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td>Veh.</td>
+                    <td>1.5nM</td>
+                    <td>4.6nM</td>
+                    <td>14nM</td>
+                    <td>41nM</td>
+                    <td>123nM</td>
+                    <td>370nM</td>
+                    <td>1.11uM</td>
+                    <td>3.33uM</td>
+                    <td>10uM</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td>Veh.</td>
+                    <td>1.5nM</td>
+                    <td>4.6nM</td>
+                    <td>14nM</td>
+                    <td>41nM</td>
+                    <td>123nM</td>
+                    <td>370nM</td>
+                    <td>1.11uM</td>
+                    <td>3.33uM</td>
+                    <td>10uM</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td>Veh.</td>
+                    <td>1.5nM</td>
+                    <td>4.6nM</td>
+                    <td>14nM</td>
+                    <td>41nM</td>
+                    <td>123nM</td>
+                    <td>370nM</td>
+                    <td>1.11uM</td>
+                    <td>3.33uM</td>
+                    <td>10uM</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td>blank</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                  <tr>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                    <td class="plate-pbs">PBS</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+          <li>Add 50ul Sacituzumab govitecan diluent into each well.</li>
+          <li>For Veh and Untr, add 50ul medium. For DMSO, add 50ul 20% DMSO.</li>
+        </ol>
+        <p class="protocol-day">Day 3 (Morning 27/11/26 11:00 AM): Add XTT Assay Buffer</p>
+        <ol class="protocol-steps">
+          <li>Thaw the XTT solution and add 1000X PMS.</li>
+          <li>Remove the medium.</li>
+          <li>Add 100ul XTT solution.</li>
+          <li>Incubate 4 hours at 37C incubator.</li>
+          <li>Read the plate at 450nm.</li>
+        </ol>
+      </article>
             <div id="posted-protocol-list"></div>
-            <p class="empty-protocols" id="protocols-empty">No protocols yet.</p>
+            <p class="empty-protocols" id="protocols-empty" hidden>No protocols yet.</p>
           </div>
         </section>
       </div>
