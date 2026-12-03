@@ -1,0 +1,70 @@
+{
+  "id": "r-mx7c3qoc-nluwng",
+  "name": "30% Sucrose buffer",
+  "origin": "user-posted-local",
+  "originLabel": "User-posted on this browser. Not a cited published source.",
+  "postedAt": "2026-12-03T09:10:20.364Z",
+  "finalVolume": {
+    "value": 100,
+    "unit": "mL"
+  },
+  "finalVolumeL": 0.1,
+  "components": [
+    {
+      "label": "Sucrose",
+      "mode": "solid",
+      "finalConc": {
+        "value": 876.5,
+        "unit": "mM"
+      },
+      "mw": {
+        "value": 342.3,
+        "unit": "g/mol"
+      },
+      "massG": 30.002595000000003,
+      "moles": 0.08765
+    },
+    {
+      "label": "5M NaCl",
+      "mode": "stock",
+      "stockConc": {
+        "value": 5,
+        "unit": "M"
+      },
+      "finalConc": {
+        "value": 100,
+        "unit": "mM"
+      },
+      "volumeL": 0.0020000000000000005
+    },
+    {
+      "label": "1M Tris-HCl (pH 7.5)",
+      "mode": "stock",
+      "stockConc": {
+        "value": 1,
+        "unit": "M"
+      },
+      "finalConc": {
+        "value": 10,
+        "unit": "mM"
+      },
+      "volumeL": 0.001
+    },
+    {
+      "label": "0.5M EDTA",
+      "mode": "stock",
+      "stockConc": {
+        "value": 0.5,
+        "unit": "M"
+      },
+      "finalConc": {
+        "value": 1,
+        "unit": "mM"
+      },
+      "volumeL": 0.0002
+    }
+  ],
+  "waterL": 0.09680000000000001,
+  "waterOverflow": false,
+  "totalStockVolumeL": 0.0032000000000000006
+}

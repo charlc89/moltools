@@ -1,0 +1,45 @@
+{
+  "id": "r-mx7burxq-3mamhz",
+  "name": "40% PEG8000 AAV Concentrator",
+  "origin": "user-posted-local",
+  "originLabel": "User-posted on this browser. Not a cited published source.",
+  "postedAt": "2026-12-03T09:03:22.094Z",
+  "finalVolume": {
+    "value": 250,
+    "unit": "mL"
+  },
+  "finalVolumeL": 0.25,
+  "components": [
+    {
+      "label": "PEG8000",
+      "mode": "solid",
+      "finalConc": {
+        "value": 50,
+        "unit": "mM"
+      },
+      "mw": {
+        "value": 8000,
+        "unit": "g/mol"
+      },
+      "massG": 100,
+      "moles": 0.0125
+    },
+    {
+      "label": "NaCl",
+      "mode": "solid",
+      "finalConc": {
+        "value": 2.5,
+        "unit": "M"
+      },
+      "mw": {
+        "value": 58.44,
+        "unit": "g/mol"
+      },
+      "massG": 36.525,
+      "moles": 0.625
+    }
+  ],
+  "waterL": 0.25,
+  "waterOverflow": false,
+  "totalStockVolumeL": 0
+}

@@ -2475,23 +2475,150 @@ function recomputePublishedRecipe(recipe) {
 }
 
 {
+  const recipe = loadPublishedRecipe("30-percent-sucrose-buffer.json");
+  const prep = recomputePublishedRecipe(recipe);
+  check(
+    "Published 30% Sucrose buffer: identity and 100 mL final volume",
+    "data/recipes/30-percent-sucrose-buffer.json, id r-mx7c3qoc-nluwng, as supplied",
+    100,
+    recipe.id === "r-mx7c3qoc-nluwng" &&
+      recipe.name === "30% Sucrose buffer" &&
+      recipe.finalVolume.value === 100 &&
+      recipe.finalVolume.unit === "mL"
+      ? 100
+      : 0,
+    0
+  );
+  check(
+    "Published 30% Sucrose buffer: Sucrose 876.5 mM, MW 342.3, in 100 mL is 30.002595 g",
+    "mass = 0.8765 mol·L⁻¹ × 0.100 L × 342.3 g·mol⁻¹ = 30.002595 g, via solidMass / reagentPreparation",
+    30.002595,
+    prep.components[0].massG,
+    1e-12
+  );
+  check(
+    "Published 30% Sucrose buffer: 5M NaCl 5 M → 100 mM in 100 mL is 2 mL",
+    "V = (100 mM × 100 mL) / 5 M = 2 mL; label kept as supplied",
+    0.002,
+    prep.components[1].volumeL,
+    1e-15
+  );
+  check(
+    "Published 30% Sucrose buffer: 1M Tris-HCl (pH 7.5) 1 M → 10 mM in 100 mL is 1 mL",
+    "V = (10 mM × 100 mL) / 1 M = 1 mL; label kept as supplied",
+    0.001,
+    prep.components[2].volumeL,
+    1e-18
+  );
+  check(
+    "Published 30% Sucrose buffer: 0.5M EDTA 0.5 M → 1 mM in 100 mL is 0.2 mL",
+    "V = (1 mM × 100 mL) / 0.5 M = 0.2 mL; label kept as supplied",
+    0.0002,
+    prep.components[3].volumeL,
+    1e-18
+  );
+  check(
+    "Published 30% Sucrose buffer: water is 96.8 mL",
+    "V_water = 100 − (2 + 1 + 0.2) = 96.8 mL; Sucrose is a solid and does not contribute volume",
+    0.0968,
+    prep.waterL,
+    1e-15
+  );
+  check(
+    "Published 30% Sucrose buffer: recomputed amounts match the supplied JSON",
+    "No composition was invented or altered",
+    0,
+    flag(
+      Math.abs(prep.components[0].massG - recipe.components[0].massG) < 1e-18 &&
+        Math.abs(prep.components[1].volumeL - recipe.components[1].volumeL) < 1e-18 &&
+        Math.abs(prep.components[2].volumeL - recipe.components[2].volumeL) < 1e-18 &&
+        Math.abs(prep.components[3].volumeL - recipe.components[3].volumeL) < 1e-18 &&
+        Math.abs(prep.waterL - recipe.waterL) < 1e-18 &&
+        recipe.components[0].label === "Sucrose" &&
+        recipe.components[1].label === "5M NaCl" &&
+        recipe.components[2].label === "1M Tris-HCl (pH 7.5)" &&
+        recipe.components[3].label === "0.5M EDTA"
+    ),
+    0
+  );
+}
+
+{
+  const recipe = loadPublishedRecipe("40-percent-peg8000-aav-concentrator.json");
+  const prep = recomputePublishedRecipe(recipe);
+  check(
+    "Published 40% PEG8000 AAV Concentrator: identity and 250 mL final volume",
+    "data/recipes/40-percent-peg8000-aav-concentrator.json, id r-mx7burxq-3mamhz, as supplied",
+    250,
+    recipe.id === "r-mx7burxq-3mamhz" &&
+      recipe.name === "40% PEG8000 AAV Concentrator" &&
+      recipe.finalVolume.value === 250 &&
+      recipe.finalVolume.unit === "mL"
+      ? 250
+      : 0,
+    0
+  );
+  check(
+    "Published 40% PEG8000 AAV Concentrator: PEG8000 50 mM, MW 8000, in 250 mL is 100 g",
+    "mass = 0.050 mol·L⁻¹ × 0.250 L × 8000 g·mol⁻¹ = 100 g, via solidMass / reagentPreparation; label kept as supplied",
+    100,
+    prep.components[0].massG,
+    1e-12
+  );
+  check(
+    "Published 40% PEG8000 AAV Concentrator: NaCl 2.5 M, MW 58.44, in 250 mL is 36.525 g",
+    "mass = 2.5 mol·L⁻¹ × 0.250 L × 58.44 g·mol⁻¹ = 36.525 g",
+    36.525,
+    prep.components[1].massG,
+    1e-12
+  );
+  check(
+    "Published 40% PEG8000 AAV Concentrator: water equals the 250 mL final volume",
+    "Both components are solids, so V_water = V_final = 250 mL",
+    0.25,
+    prep.waterL,
+    1e-18
+  );
+  check(
+    "Published 40% PEG8000 AAV Concentrator: recomputed amounts match the supplied JSON",
+    "No composition was invented or altered",
+    0,
+    flag(
+      Math.abs(prep.components[0].massG - recipe.components[0].massG) < 1e-18 &&
+        Math.abs(prep.components[1].massG - recipe.components[1].massG) < 1e-18 &&
+        Math.abs(prep.waterL - recipe.waterL) < 1e-18 &&
+        recipe.components[0].label === "PEG8000" &&
+        recipe.components[1].label === "NaCl" &&
+        recipe.totalStockVolumeL === 0
+    ),
+    0
+  );
+}
+
+{
   const items = recipeNavItems([
     loadPublishedRecipe("5x-iso-buffer.json"),
     loadPublishedRecipe("2x-gibson-assembly-mm.json"),
     loadPublishedRecipe("san-digestion-buffer.json"),
+    loadPublishedRecipe("30-percent-sucrose-buffer.json"),
+    loadPublishedRecipe("40-percent-peg8000-aav-concentrator.json"),
   ]);
   check(
-    "Published recipe nav order: 5X ISO Buffer, 2X Gibson Assembly MM, SAN digestion buffer",
-    "Stable article ids; hrefs are in-page anchors",
-    3,
-    items.length === 3 &&
+    "Published recipe nav order: five user-supplied recipes with stable anchors",
+    "5X ISO Buffer, 2X Gibson Assembly MM, SAN digestion buffer, 30% Sucrose buffer, 40% PEG8000 AAV Concentrator",
+    5,
+    items.length === 5 &&
       items[0].label === "5X ISO Buffer" &&
       items[0].href === "#recipe-r-mx76jyac-dfm4wf" &&
       items[1].label === "2X Gibson Assembly MM" &&
       items[1].href === "#recipe-r-mx76se2t-stf336" &&
       items[2].label === "SAN digestion buffer" &&
-      items[2].href === "#recipe-r-mx7638h8-9s5n1d"
-      ? 3
+      items[2].href === "#recipe-r-mx7638h8-9s5n1d" &&
+      items[3].label === "30% Sucrose buffer" &&
+      items[3].href === "#recipe-r-mx7c3qoc-nluwng" &&
+      items[4].label === "40% PEG8000 AAV Concentrator" &&
+      items[4].href === "#recipe-r-mx7burxq-3mamhz"
+      ? 5
       : items.length,
     0
   );
